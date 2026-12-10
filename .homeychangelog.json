@@ -175,5 +175,8 @@
   },
   "2.4.18": {
     "en": "Setup: sign in with your myenergi account under the app settings and your hub serial numbers and API keys are filled in for you. Libbi: charge from grid can now be turned on and off, and the charge target set, from the device and from flows. A new flow card sets the cheap tariff periods the Libbi charges from the grid in. Zappi: new flow cards to set and remove a single charge, where myenergi picks the cheapest times. The Libbi and single charge features need the myenergi account sign-in."
+  },
+  "2.4.19": {
+    "en": "Devices now show as unavailable, with the reason, when the app gets no data from myenergi, instead of quietly keeping old values. Check the hub serial number and API key in the app settings if you see it. The account sign-in now shows why it failed."
   }
 }
