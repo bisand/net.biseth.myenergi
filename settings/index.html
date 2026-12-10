@@ -383,7 +383,7 @@
                     if (!res || res.result === 'error')
                         return 'Failed to sign in to the myenergi account. Please check the email and password under More options.';
                     if (res.result !== 'ok')
-                        return 'Could not reach the myenergi sign-in service to check the account. Please try again later, or clear the account fields under More options.';
+                        return `Could not reach the myenergi sign-in service to check the account${reason(res)}. Please try again later, or clear the account fields under More options.`;
                 }
                 return '';
             }
@@ -412,6 +412,11 @@
                     $('signedInEmail').textContent = savedAccount.email;
             }
 
+            // The reason myenergi gave for a failed request, if any.
+            function reason(res) {
+                return res && res.message ? ` (${res.message})` : '';
+            }
+
             // Fill in the hubs of a myenergi account.
             async function findHubs(email, password, button) {
                 const status = $('signInStatus');
@@ -436,7 +441,7 @@
                     return;
                 }
                 if (res.result !== 'ok') {
-                    setNotice(status, 'Could not reach myenergi to look up your hubs. Please try again later, or add the hub by hand.', 'error');
+                    setNotice(status, `Could not reach myenergi to look up your hubs${reason(res)}. Please try again later, or add the hub by hand.`, 'error');
                     return;
                 }
                 // Signed in: remember the account, also when it has no hubs.

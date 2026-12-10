@@ -23,6 +23,8 @@ export class MyEnergiApp extends Homey.App {
   public accountClients: { [name: string]: MyEnergiAccount } = {};
   private _schedulerService!: SchedulerService;
   public fakeClientId = '';
+  // Failed status polls in a row, per client.
+  private _failedPolls: { [clientId: string]: number } = {};
 
   private async initClients(hubs: MyEnergiHub[]) {
     this.log(`Starting client init...`);
@@ -71,6 +73,8 @@ export class MyEnergiApp extends Homey.App {
           this.log(`Fetching data for ${c}`);
           const client: MyEnergi = this.clients[c] as MyEnergi;
           const data = await client.getStatusAll().catch(this.error);
+          // getStatusAll hides every failure (wrong serial or API key, no connection) as an empty array.
+          await this.updateHubAvailability(c, !(Array.isArray(data) && data.length === 0));
           if (data)
             this._dataUpdateCallbacks.forEach(callback => {
               try {
@@ -93,6 +97,33 @@ export class MyEnergiApp extends Homey.App {
     this._schedulerService.start(this._dataUpdateInterval);
 
     this.log(`Client init complete.`);
+  }
+
+  /**
+   * Marks the devices of a hub unavailable after a few failed polls in a row,
+   * and available again on the first poll that returns data.
+   */
+  private async updateHubAvailability(clientId: string, ok: boolean) {
+    const maxFailures = 3;
+    const previous = this._failedPolls[clientId] || 0;
+    const failures = ok ? 0 : previous + 1;
+    this._failedPolls[clientId] = failures;
+    if (ok ? previous < maxFailures : failures !== maxFailures)
+      return;
+    if (ok)
+      this.log(`myenergi data for ${clientId} is back.`);
+    else
+      this.error(`No data from myenergi for ${clientId} in ${failures} tries. Check the hub serial number and API key.`);
+    for (const driver of Object.values(this.homey.drivers.getDrivers())) {
+      for (const device of driver.getDevices()) {
+        if (device.getStoreValue('myenergiClientId') !== clientId)
+          continue;
+        await (ok
+          ? device.setAvailable()
+          : device.setUnavailable('No data from myenergi. Check the hub serial number and API key in the app settings.')
+        ).catch(this.error);
+      }
+    }
   }
 
   public registerDataUpdateCallback(callback: DataCallbackFunction) {
@@ -188,7 +219,7 @@ export class MyEnergiApp extends Homey.App {
     } catch (error) {
       this.log(`Account hub lookup failed: ${error}`);
       const authFailed = error instanceof MyEnergiAccountError && error.authFailed;
-      return { result: authFailed ? 'error' : 'unavailable' };
+      return { result: authFailed ? 'error' : 'unavailable', message: error instanceof Error ? error.message : `${error}` };
     }
   }
 
@@ -203,7 +234,7 @@ export class MyEnergiApp extends Homey.App {
     } catch (error) {
       this.log(`Account credential check failed: ${error}`);
       const authFailed = error instanceof MyEnergiAccountError && error.authFailed;
-      return { result: authFailed ? 'error' : 'unavailable' };
+      return { result: authFailed ? 'error' : 'unavailable', message: error instanceof Error ? error.message : `${error}` };
     }
   }
 }
