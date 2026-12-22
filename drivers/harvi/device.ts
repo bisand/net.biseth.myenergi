@@ -126,20 +126,22 @@ class HarviDevice extends Device {
     // Set capabilities
     this.setCapabilityValues();
 
-    this.registerCapabilityListener('button.reset_meter', async () => {
-      this.setCapabilityValue('meter_power', 0);
-      if (this.hasCapability('meter_power.imported')) {
-        this.setCapabilityValue('meter_power.imported', 0);
-      }
-      if (this.hasCapability('meter_power.exported')) {
-        this.setCapabilityValue('meter_power.exported', 0);
-      }
-    });
+    this.registerCapabilityListener('button.reset_meter', () => this.resetEnergyMeters());
     this.registerCapabilityListener('button.reload_capabilities', async () => {
       this.InitializeCapabilities();
     });
 
     this.log('HarviDevice has been initialized');
+  }
+
+  /**
+   * Reset the total, imported and exported energy meters.
+   */
+  public async resetEnergyMeters(): Promise<void> {
+    for (const cap of ['meter_power', 'meter_power.imported', 'meter_power.exported']) {
+      if (this.hasCapability(cap))
+        await this.setCapabilityValue(cap, 0);
+    }
   }
 
   /**

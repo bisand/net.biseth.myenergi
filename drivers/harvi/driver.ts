@@ -50,7 +50,7 @@ export class HarviDriver extends Driver {
         return;
       }
       dev.log('Resetting energy meter from flow');
-      await dev.setCapabilityValue('meter_power', 0);
+      await dev.resetEnergyMeters();
     });
 
     this.log('HarviDriver has been initialized');
