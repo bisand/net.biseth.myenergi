@@ -138,6 +138,69 @@
         button:disabled {
             opacity: 0.5;
         }
+
+        /*
+         * Dark mode. Homey does not document it for settings views, so every
+         * surface gets its own colour here: a page that is only partly dark
+         * is hard to read. "html body" outranks the Homey stylesheet.
+         */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+                --page-bg: #121212;
+                --field-bg: #1e1e1e;
+                --page-text: #f2f2f2;
+                --page-border: #444;
+                --link: #6cb4ff;
+                --danger: #ff6b6b;
+            }
+
+            html,
+            html body {
+                background: var(--page-bg);
+                color: var(--page-text);
+            }
+
+            html body .homey-header,
+            html body .homey-form,
+            html body .homey-form-fieldset {
+                background: transparent;
+                border-color: var(--page-border);
+            }
+
+            html body .homey-title,
+            html body .homey-subtitle,
+            html body .homey-form-legend,
+            html body .homey-form-label {
+                background: transparent;
+                color: var(--page-text);
+            }
+
+            html body .homey-form-input {
+                background: var(--field-bg);
+                border-color: var(--page-border);
+                color: var(--page-text);
+            }
+
+            html body .homey-button-secondary-shadow,
+            html body .homey-button-danger-shadow {
+                background: var(--field-bg);
+                border: 1px solid var(--page-border);
+                box-shadow: none;
+            }
+
+            html body .homey-button-secondary-shadow {
+                color: var(--page-text);
+            }
+
+            html body .homey-button-danger-shadow {
+                color: var(--danger);
+            }
+
+            html body a {
+                color: var(--link);
+            }
+        }
     </style>
 </head>
 
