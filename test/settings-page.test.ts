@@ -132,4 +132,29 @@ describe('settings page', () => {
         await page.click('#saveHubs');
         assert.deepEqual(page.stored.myenergiHubs, []);
     });
+
+    it('keeps a saved hub closed until it is clicked', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        assert.equal(page.get('.hub-body').hidden, true);
+        assert.equal(page.get('.hub-sub').textContent, '12345678 · every 60 s');
+        await page.click('.hub-head');
+        assert.equal(page.get('.hub-body').hidden, false);
+    });
+
+    it('opens and marks a hub with an error', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        page.answers['/login/'] = { result: 'error' };
+        await page.click('#saveHubs');
+        assert.equal(page.get('.hub-body').hidden, false);
+        assert.ok(page.get('.hub-card').classList.contains('has-error'));
+        assert.match(page.get('.hub-sub').textContent, /did not accept/);
+    });
+
+    it('shows and hides the API key', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        await page.click('.key-show');
+        assert.equal(page.field('password').type, 'text');
+        await page.click('.key-show');
+        assert.equal(page.field('password').type, 'password');
+    });
 });

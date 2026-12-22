@@ -6,318 +6,397 @@
     <!-- The '/homey.js' script must be included in your settings view to work -->
     <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
     <style>
-        .hint {
-            font-size: var(--homey-font-size-small, 14px);
-            line-height: 1.4;
-            opacity: 0.75;
-            margin: 4px 0 12px 0;
+        /* Every colour is set here, so that light and dark both cover the whole
+           page. "html body" outranks the Homey stylesheet. */
+        :root {
+            color-scheme: light;
+            --bg: #f3f4f6;
+            --card: #fff;
+            --text: #161a1d;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --accent: #12813f;
+            --soft: #e7f6ec;
+            --danger: #d81c1d;
         }
 
-        #hubs {
-            margin-top: 8px;
+        @media (prefers-color-scheme: dark) {
+            :root {
+                color-scheme: dark;
+                --bg: #111315;
+                --card: #1c1f22;
+                --text: #f1f3f4;
+                --muted: #9aa3ab;
+                --line: #2d3237;
+                --accent: #2bcc64;
+                --soft: #173524;
+                --danger: #ff6b6b;
+            }
         }
 
-        .hub-card {
-            border: 1px solid rgba(128, 128, 128, 0.3);
-            border-radius: var(--homey-border-radius, 10px);
-            padding: 12px;
-            margin-bottom: 12px;
+        html,
+        html body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.45;
         }
 
-        .hub-card.has-error {
-            border-color: var(--homey-color-red, #d81c1d);
+        html body * {
+            box-sizing: border-box;
         }
 
-        .hub-head {
+        html body main {
+            padding: 16px;
+        }
+
+        html body a {
+            color: var(--accent);
+        }
+
+        html body .caption {
+            margin: 18px 4px 6px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        html body .card {
+            margin-bottom: 10px;
+            padding: 14px;
+            border: 1px solid transparent;
+            border-radius: 14px;
+            background: var(--card);
+        }
+
+        html body .card.has-error {
+            border-color: var(--danger);
+        }
+
+        .row {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 8px;
+            gap: 12px;
+        }
+
+        .grow {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        html body .hint {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        html body .avatar {
+            display: flex;
+            flex: none;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--soft);
+            color: var(--accent);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        html body button {
+            margin: 0;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+            color: var(--text);
+            font: inherit;
+            cursor: pointer;
+        }
+
+        html body button:disabled {
+            opacity: 0.5;
+        }
+
+        html body .link {
+            width: auto;
+            padding: 4px 0;
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        html body .link.danger {
+            color: var(--danger);
+        }
+
+        html body .primary,
+        html body .ghost {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        html body .primary {
+            background: #2bcc64;
+            color: #062b14;
+        }
+
+        html body .ghost {
+            border: 1px dashed var(--line);
+            color: var(--accent);
+        }
+
+        html body label {
+            display: block;
+            margin: 10px 0 4px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        html body input {
+            width: 100%;
+            margin: 0;
+            padding: 9px 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--card);
+            color: var(--text);
+            font: inherit;
+        }
+
+        html body .hub-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 0;
+            text-align: start;
         }
 
         .hub-title {
-            font-weight: bold;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            display: block;
+            font-weight: 600;
+        }
+
+        .hub-sub {
+            display: block;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .dot {
+            display: none;
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+        }
+
+        .has-error .dot {
+            display: block;
+        }
+
+        .chevron {
+            color: var(--muted);
+        }
+
+        .hub-body {
+            margin-top: 12px;
+            padding-top: 2px;
+            border-top: 1px solid var(--line);
+        }
+
+        html body .secret {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hub-foot {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 8px;
+            border-top: 1px solid var(--line);
+        }
+
+        .hub-foot details {
+            flex: 1;
+            min-width: 160px;
+        }
+
+        summary {
+            padding: 4px 0;
+            cursor: pointer;
+        }
+
+        html body .hub-foot summary {
+            color: var(--accent);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        html body .advanced {
+            margin: 14px 4px;
+        }
+
+        html body .advanced summary {
+            color: var(--muted);
+            font-size: 13px;
         }
 
         .notice {
             display: none;
-            border-radius: var(--homey-border-radius-small, 5px);
-            padding: 8px 10px;
             margin: 10px 0;
-            font-size: var(--homey-font-size-small, 14px);
-            line-height: 1.4;
+            padding: 8px 10px;
+            border-radius: 10px;
             color: #fff;
+            font-size: 13px;
             white-space: pre-line;
         }
 
-        .notice.ok {
+        html body .notice.ok {
             display: block;
             background: #2e8b00;
         }
 
-        .notice.error {
+        html body .notice.error {
             display: block;
-            background: var(--homey-color-red, #d81c1d);
+            background: #d81c1d;
         }
 
-        .notice.warning {
+        html body .notice.warning {
             display: block;
             background: #b36b00;
-        }
-
-        details {
-            margin: 12px 0;
-        }
-
-        summary {
-            cursor: pointer;
-            font-size: var(--homey-font-size-small, 14px);
-            opacity: 0.75;
-            padding: 4px 0;
-        }
-
-        details[open] summary {
-            margin-bottom: 8px;
-        }
-
-        .actions {
-            margin-top: 16px;
-        }
-
-        /* Buttons side by side when there is room, stacked and full width when there is not. */
-        .button-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 12px;
-        }
-
-        .button-row > button {
-            flex: 1 1 180px;
-            width: auto;
-            margin: 0;
-        }
-
-        .signed-in-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin: 8px 0;
-        }
-
-        .signed-in-row > button {
-            flex: 0 0 auto;
-        }
-
-        .signed-in-as {
-            margin: 0;
-            min-width: 0;
-        }
-
-        /* The email goes on its own line and only breaks when it does not fit there. */
-        .signed-in-as b {
-            display: block;
-            overflow-wrap: anywhere;
-        }
-
-        input,
-        .hub-card {
-            box-sizing: border-box;
-            max-width: 100%;
-        }
-
-        .hub-remove {
-            flex: 0 0 auto;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-        }
-
-        /*
-         * Dark mode. Homey does not document it for settings views, so every
-         * surface gets its own colour here: a page that is only partly dark
-         * is hard to read. "html body" outranks the Homey stylesheet.
-         */
-        @media (prefers-color-scheme: dark) {
-            :root {
-                color-scheme: dark;
-                --page-bg: #121212;
-                --field-bg: #1e1e1e;
-                --page-text: #f2f2f2;
-                --page-border: #444;
-                --link: #6cb4ff;
-                --danger: #ff6b6b;
-            }
-
-            html,
-            html body {
-                background: var(--page-bg);
-                color: var(--page-text);
-            }
-
-            html body .homey-header,
-            html body .homey-form,
-            html body .homey-form-fieldset {
-                background: transparent;
-                border-color: var(--page-border);
-            }
-
-            html body .homey-title,
-            html body .homey-subtitle,
-            html body .homey-form-legend,
-            html body .homey-form-label {
-                background: transparent;
-                color: var(--page-text);
-            }
-
-            html body .homey-form-input {
-                background: var(--field-bg);
-                border-color: var(--page-border);
-                color: var(--page-text);
-            }
-
-            html body .homey-button-secondary-shadow,
-            html body .homey-button-danger-shadow {
-                background: var(--field-bg);
-                border: 1px solid var(--page-border);
-                box-shadow: none;
-            }
-
-            html body .homey-button-secondary-shadow {
-                color: var(--page-text);
-            }
-
-            html body .homey-button-danger-shadow {
-                color: var(--danger);
-            }
-
-            html body a {
-                color: var(--link);
-            }
         }
     </style>
 </head>
 
 <body>
-    <header class="homey-header">
-        <h1 class="homey-title">myenergi</h1>
-        <p class="homey-subtitle">Connect your myenergi hub to Homey.</p>
-    </header>
-
-    <form class="homey-form" onsubmit="return false;">
-        <fieldset class="homey-form-fieldset">
-            <legend class="homey-form-legend" id="signInLegend">Sign in with your myenergi account</legend>
-            <p class="hint" id="signInIntro">
-                The easy way: sign in with the email and password you use on
-                <a href="https://myaccount.myenergi.com" target="_blank">myaccount.myenergi.com</a>
-                and your hubs are filled in for you. This also lets Homey control Libbi charge from grid.
-                Your sign-in is stored on your Homey and only sent to myenergi.
-            </p>
-            <div id="signedIn" style="display: none;">
-                <div class="signed-in-row">
-                    <p class="signed-in-as">Signed in as <b id="signedInEmail"></b></p>
-                    <button id="signOut" class="homey-button-secondary-shadow homey-button-small" type="button">Sign out</button>
+    <main>
+        <form onsubmit="return false;">
+            <div class="caption" id="signInLegend">Sign in with your myenergi account</div>
+            <div class="card">
+                <p class="hint" id="signInIntro">
+                    Sign in with the email and password you use on
+                    <a href="https://myaccount.myenergi.com" target="_blank">myaccount.myenergi.com</a>
+                    and your hubs are filled in for you. This also lets Homey control Libbi charge from grid. Your sign-in is stored on your Homey and only sent to myenergi.
+                </p>
+                <div id="signedIn" style="display: none;">
+                    <div class="row">
+                        <div class="avatar" id="avatar"></div>
+                        <div class="grow">
+                            <div id="signedInEmail"></div>
+                            <div class="hint">Signed in</div>
+                        </div>
+                        <button id="signOut" class="link" type="button">Sign out</button>
+                    </div>
+                    <button id="refreshHubs" class="link" type="button">Look for new hubs</button>
                 </div>
-                <p class="hint">You stay signed in until you sign out. This lets Homey find your hubs, control Libbi charge from grid and set a Zappi single charge.</p>
-                <div class="button-row">
-                    <button id="refreshHubs" class="homey-button-secondary-shadow" type="button">Look for new hubs</button>
+                <div id="signInForm">
+                    <label for="signInEmail">Email</label>
+                    <input id="signInEmail" type="text" inputmode="email" value="" autocomplete="off" />
+                    <label for="signInPassword">Password</label>
+                    <input id="signInPassword" type="password" value="" autocomplete="new-password" />
+                    <label></label>
+                    <button id="findHubs" class="ghost" type="button">Find my hubs</button>
                 </div>
+                <div id="signInStatus" class="notice"></div>
             </div>
-            <div id="signInForm">
-                <div class="homey-form-group">
-                    <label class="homey-form-label" for="signInEmail">Email</label>
-                    <input class="homey-form-input" id="signInEmail" type="text" inputmode="email" value="" autocomplete="off" />
-                </div>
-                <div class="homey-form-group">
-                    <label class="homey-form-label" for="signInPassword">Password</label>
-                    <input class="homey-form-input" id="signInPassword" type="password" value="" autocomplete="new-password" />
-                </div>
-                <button id="findHubs" class="homey-button-primary-full" type="button">Find my hubs</button>
-            </div>
-            <div id="signInStatus" class="notice"></div>
-        </fieldset>
 
-        <fieldset class="homey-form-fieldset">
-            <legend class="homey-form-legend">Your hubs</legend>
+            <div class="caption">Your hubs</div>
             <p id="noHubs" class="hint">No hubs yet. Sign in above, or add one by hand.</p>
             <div id="hubs"></div>
-            <div class="button-row">
-                <button id="addHub" class="homey-button-secondary-shadow" type="button">Add a hub by hand</button>
-            </div>
-        </fieldset>
+            <button id="addHub" class="ghost" type="button">+ Add a hub by hand</button>
 
-        <details>
-            <summary>Advanced</summary>
-            <div class="homey-form-group">
-                <label class="homey-form-label" for="apiBaseUrl">myenergi API base URL</label>
-                <input class="homey-form-input" id="apiBaseUrl" type="url" value="" placeholder="https://s18.myenergi.net" />
+            <details class="advanced">
+                <summary>Advanced</summary>
+                <label for="apiBaseUrl">myenergi API base URL</label>
+                <input id="apiBaseUrl" type="url" value="" placeholder="https://s18.myenergi.net" />
                 <p class="hint">Only change this if you know you need to.</p>
-            </div>
-        </details>
+            </details>
 
-        <div class="actions">
             <div id="saveStatus" class="notice"></div>
-            <button id="saveHubs" class="homey-button-primary-full" type="button">Save changes</button>
-        </div>
-    </form>
+            <button id="saveHubs" class="primary" type="button">Save changes</button>
+        </form>
+    </main>
 
     <template id="hubTemplate">
-        <div class="hub-card">
-            <div class="hub-head">
-                <span class="hub-title"></span>
-                <button class="hub-remove homey-button-danger-shadow homey-button-small" type="button">Remove</button>
-            </div>
-            <div class="hub-status notice"></div>
-            <div class="homey-form-group">
-                <label class="homey-form-label">Hub name</label>
-                <input class="homey-form-input" data-field="hubname" type="text" value="" />
-                <div class="hub-rename notice"></div>
-            </div>
-            <div class="homey-form-group">
-                <label class="homey-form-label">Hub serial number</label>
-                <input class="homey-form-input" data-field="username" type="text" value="" inputmode="numeric" />
-                <p class="hint">
-                    The serial number of your myenergi hub. If your Zappi or Eddi connects to the internet
-                    without a separate hub, use the serial number of that device.
-                </p>
-            </div>
-            <div class="homey-form-group">
-                <label class="homey-form-label">API key</label>
-                <input class="homey-form-input" data-field="password" type="password" value="" autocomplete="new-password" />
-                <p class="hint">
-                    Generate one on <a href="https://myaccount.myenergi.com" target="_blank">myaccount.myenergi.com</a>
-                    under the device's Advanced settings. This is not your account password.
-                </p>
-            </div>
-            <details>
-                <summary>More options</summary>
-                <div class="homey-form-group">
-                    <label class="homey-form-label">Update interval (seconds)</label>
-                    <input class="homey-form-input" data-field="pollInterval" type="number" min="5" max="86400" value="" />
+        <div class="card hub-card">
+            <button class="hub-head" type="button" aria-expanded="false">
+                <span class="dot"></span>
+                <span class="grow">
+                    <span class="hub-title"></span>
+                    <span class="hub-sub"></span>
+                </span>
+                <span class="chevron" aria-hidden="true"></span>
+            </button>
+            <div class="hub-body">
+                <div class="hub-status notice"></div>
+                <div class="field">
+                    <label>Hub name</label>
+                    <input data-field="hubname" type="text" value="" />
+                    <div class="hub-rename notice"></div>
+                </div>
+                <div class="field">
+                    <label>Serial number</label>
+                    <input data-field="username" type="text" value="" inputmode="numeric" />
+                </div>
+                <div class="field">
+                    <label>API key</label>
+                    <div class="secret">
+                        <input data-field="password" type="password" value="" autocomplete="new-password" />
+                        <button class="key-show link" type="button">Show</button>
+                    </div>
                     <p class="hint">
-                        How often Homey asks myenergi for new values from this hub. Short intervals can get
-                        you locked out of the myenergi API; 60 is a safe choice.
+                        Create one on <a href="https://myaccount.myenergi.com" target="_blank">myaccount.myenergi.com</a>
+                        under Advanced.
+                        <button class="how link" type="button">How?</button>
+                    </p>
+                    <p class="how-text hint" hidden>
+                        The serial number is that of your myenergi hub. If your Zappi or Eddi connects to the internet
+                        without a separate hub, use the serial number of that device. The API key is generated under the
+                        device's Advanced settings. It is not your account password.
                     </p>
                 </div>
-                <div class="homey-form-group">
-                    <label class="homey-form-label">Different myenergi account: email (optional)</label>
-                    <input class="homey-form-input" data-field="accountEmail" type="text" inputmode="email" value="" autocomplete="off" />
+                <div class="hub-foot">
+                    <details class="more">
+                        <summary>More options</summary>
+                        <div class="field">
+                            <label>Update interval (seconds)</label>
+                            <input data-field="pollInterval" type="number" min="5" max="86400" value="" />
+                            <p class="hint">
+                                How often Homey asks myenergi for new values from this hub. Short intervals can get
+                                you locked out of the myenergi API; 60 is a safe choice.
+                            </p>
+                        </div>
+                        <div class="field">
+                            <label>Different myenergi account: email (optional)</label>
+                            <input data-field="accountEmail" type="text" inputmode="email" value="" autocomplete="off" />
+                        </div>
+                        <div class="field">
+                            <label>Different myenergi account: password (optional)</label>
+                            <input data-field="accountPassword" type="password" value="" autocomplete="new-password" />
+                            <p class="hint">
+                                Leave these empty to use the account you are signed in with above. Only fill them in
+                                if this hub belongs to a different myenergi account.
+                            </p>
+                        </div>
+                    </details>
+                    <button class="hub-remove link danger" type="button">Remove hub</button>
                 </div>
-                <div class="homey-form-group">
-                    <label class="homey-form-label">Different myenergi account: password (optional)</label>
-                    <input class="homey-form-input" data-field="accountPassword" type="password" value="" autocomplete="new-password" />
-                    <p class="hint">
-                        Leave these empty to use the account you are signed in with above. Only fill them in
-                        if this hub belongs to a different myenergi account.
-                    </p>
-                </div>
-            </details>
+            </div>
         </div>
     </template>
 
@@ -361,9 +440,35 @@
                 hubs.forEach((hub, index) => {
                     const card = $('hubTemplate').content.firstElementChild.cloneNode(true);
                     const title = card.querySelector('.hub-title');
+                    const sub = card.querySelector('.hub-sub');
+                    const head = card.querySelector('.hub-head');
+                    const body = card.querySelector('.hub-body');
+                    const showOpen = () => {
+                        body.hidden = !hub.open;
+                        head.setAttribute('aria-expanded', `${!!hub.open}`);
+                        card.querySelector('.chevron').textContent = hub.open ? '⌄' : '›';
+                    };
+                    head.addEventListener('click', () => {
+                        hub.open = !hub.open;
+                        showOpen();
+                    });
+                    const key = card.querySelector('[data-field="password"]');
+                    const show = card.querySelector('.key-show');
+                    show.addEventListener('click', () => {
+                        key.type = key.type === 'password' ? 'text' : 'password';
+                        show.textContent = key.type === 'password' ? 'Show' : 'Hide';
+                    });
+                    card.querySelector('.how').addEventListener('click', () => {
+                        const text = card.querySelector('.how-text');
+                        text.hidden = !text.hidden;
+                    });
                     const rename = card.querySelector('.hub-rename');
                     const refresh = () => {
-                        title.textContent = hubTitle(hub);
+                        title.textContent = hub.hubname || 'New hub';
+                        // A hub with an error shows the first line of it, also when closed.
+                        sub.textContent = hub.error
+                            ? [hub.username, hub.error.split('\n')[0]].filter(x => x).join(' · ')
+                            : [hub.username, `every ${hub.pollInterval || DEFAULT_POLL_INTERVAL} s`].filter(x => x).join(' · ');
                         // Paired devices are tied to the hub name and serial number.
                         const renamed = hub.savedName && sanitizeName(hub.hubname) !== hub.savedName;
                         setNotice(rename, renamed ? `Devices already added from this hub will stop working if you rename it. The saved name is "${hub.savedName}".` : '', 'warning');
@@ -371,7 +476,7 @@
                     card.querySelectorAll('[data-field]').forEach(input => {
                         const field = input.dataset.field;
                         input.id = `hub${index}_${field}`;
-                        input.closest('.homey-form-group').querySelector('label').htmlFor = input.id;
+                        input.closest('.field').querySelector('label').htmlFor = input.id;
                         input.value = hub[field] === undefined || hub[field] === null ? '' : hub[field];
                         input.addEventListener('input', () => {
                             hub[field] = input.value;
@@ -395,6 +500,7 @@
                             }
                         });
                     });
+                    showOpen();
                     refresh();
                     container.appendChild(card);
                 });
@@ -452,7 +558,7 @@
             }
 
             $('addHub').addEventListener('click', () => {
-                hubs.push({ hubname: '', username: '', password: '', pollInterval: DEFAULT_POLL_INTERVAL, accountEmail: '', accountPassword: '' });
+                hubs.push({ hubname: '', username: '', password: '', pollInterval: DEFAULT_POLL_INTERVAL, accountEmail: '', accountPassword: '', open: true });
                 renderHubs();
                 const cards = document.querySelectorAll('.hub-card');
                 cards[cards.length - 1].querySelector('[data-field="hubname"]').focus();
@@ -471,8 +577,10 @@
                 $('signInForm').style.display = signedIn ? 'none' : 'block';
                 $('signInIntro').style.display = signedIn ? 'none' : 'block';
                 $('signInLegend').textContent = signedIn ? 'Your myenergi account' : 'Sign in with your myenergi account';
-                if (signedIn)
+                if (signedIn) {
                     $('signedInEmail').textContent = savedAccount.email;
+                    $('avatar').textContent = savedAccount.email.charAt(0);
+                }
             }
 
             // The reason myenergi gave for a failed request, if any.
@@ -600,6 +708,8 @@
                 $('saveHubs').textContent = 'Checking your hubs...';
                 for (const hub of hubs) {
                     hub.error = await checkHub(hub);
+                    if (hub.error)
+                        hub.open = true;
                 }
                 $('saveHubs').disabled = false;
                 $('saveHubs').textContent = 'Save changes';
