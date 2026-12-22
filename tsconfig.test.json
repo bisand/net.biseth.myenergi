@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./.testbuild"
+  },
+  "include": ["test/**/*.ts", "drivers/**/*.ts", "app.ts", "api.ts"],
+  "exclude": [".homeybuild", ".testbuild", "build", "node_modules"]
+}

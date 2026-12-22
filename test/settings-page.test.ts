@@ -1,0 +1,135 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Runs the app settings page in a simulated browser, against a fake Homey
+ * settings API.
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { flush } from './support/harness';
+
+// jsdom has no types here, and the app is built without the DOM types.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { JSDOM } = require('jsdom');
+
+const HUB = { hubname: 'Home', username: '12345678', password: 'key', pollInterval: 60, accountEmail: '', accountPassword: '' };
+
+async function openPage(stored: { [key: string]: any } = {}) {
+    const { window } = new JSDOM(readFileSync('settings/index.html', 'utf8'), { runScripts: 'dangerously' });
+    window.Element.prototype.scrollIntoView = () => { };
+    const requests: [string, any][] = [];
+    const answers: { [path: string]: any } = { '/login/': { result: 'ok' }, '/account-login/': { result: 'ok' } };
+    const alerts: unknown[] = [];
+    window.onHomeyReady({
+        ready: () => { },
+        get: (key: string, done: any) => done(null, stored[key]),
+        set: (key: string, value: unknown, done: any) => { stored[key] = JSON.parse(JSON.stringify(value)); done(null); },
+        unset: (key: string, done: any) => { delete stored[key]; done(null); },
+        alert: (error: unknown) => alerts.push(error),
+        confirm: (_text: string, _icon: string, done: any) => done(null, true),
+        api: (_method: string, path: string, body: any, done: any) => {
+            // Copied, since objects made in the page differ from ours.
+            requests.push([path, JSON.parse(JSON.stringify(body))]);
+            done(null, answers[path]);
+        },
+    });
+    await flush();
+
+    const get = (selector: string) => window.document.querySelector(selector);
+    const field = (name: string, hub = 0) => get(`#hub${hub}_${name}`);
+    return {
+        stored, requests, answers, alerts, get, field,
+        type(name: string, value: string) {
+            const input = field(name);
+            input.value = value;
+            input.dispatchEvent(new window.Event('input'));
+        },
+        async click(selector: string) {
+            get(selector).click();
+            await flush();
+        },
+    };
+}
+
+describe('settings page', () => {
+    it('shows the saved hubs', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        assert.equal(page.field('hubname').value, 'Home');
+        assert.equal(page.get('#apiBaseUrl').value, 'https://s18.myenergi.net');
+    });
+
+    it('checks and saves a hub added by hand', async () => {
+        const page = await openPage();
+        await page.click('#addHub');
+        page.type('hubname', ' My house ');
+        page.type('username', '12345678');
+        page.type('password', 'key');
+        page.type('pollInterval', '2');
+        await page.click('#saveHubs');
+        assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key' }]]);
+        assert.deepEqual(page.stored.myenergiHubs, [{ ...HUB, hubname: 'My_house', pollInterval: 5 }]);
+        assert.deepEqual(page.alerts, []);
+    });
+
+    it('saves nothing when a hub is wrong', async () => {
+        const page = await openPage();
+        await page.click('#addHub');
+        page.type('hubname', 'Home');
+        page.type('username', 'abc');
+        await page.click('#saveHubs');
+        assert.match(page.get('.hub-status').textContent, /only contain digits/);
+        assert.equal(page.stored.myenergiHubs, undefined);
+    });
+
+    it('saves nothing when myenergi refuses the key', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        page.answers['/login/'] = { result: 'error' };
+        page.type('password', 'wrong');
+        await page.click('#saveHubs');
+        assert.equal(page.stored.myenergiHubs[0].password, 'key');
+        assert.match(page.get('#saveStatus').textContent, /Nothing was saved/);
+    });
+
+    it('warns before a paired hub is renamed', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        page.type('hubname', 'Other');
+        assert.match(page.get('.hub-rename').textContent, /will stop working/);
+    });
+
+    it('fills in the hubs of an account and remembers the sign-in', async () => {
+        const page = await openPage();
+        page.answers['/account-hubs/'] = { result: 'ok', hubs: [{ hubName: 'My hub', serialNo: '42', apiKey: 'k' }] };
+        page.get('#signInEmail').value = 'a@example.com';
+        page.get('#signInPassword').value = 'p';
+        await page.click('#findHubs');
+        assert.equal(page.field('hubname').value, 'My_hub');
+        assert.equal(page.field('username').value, '42');
+        assert.deepEqual(page.stored.myenergiAccount, { email: 'a@example.com', password: 'p' });
+        assert.equal(page.get('#signedInEmail').textContent, 'a@example.com');
+    });
+
+    it('shows a failed sign-in', async () => {
+        const page = await openPage();
+        page.answers['/account-hubs/'] = { result: 'error' };
+        page.get('#signInEmail').value = 'a@example.com';
+        page.get('#signInPassword').value = 'p';
+        await page.click('#findHubs');
+        assert.match(page.get('#signInStatus').textContent, /Failed to sign in/);
+        assert.equal(page.stored.myenergiAccount, undefined);
+    });
+
+    it('signs out and keeps the hubs', async () => {
+        const page = await openPage({ myenergiAccount: { email: 'a@example.com', password: 'p' }, myenergiHubs: [HUB] });
+        await page.click('#signOut');
+        assert.equal(page.stored.myenergiAccount, undefined);
+        assert.equal(page.stored.myenergiHubs.length, 1);
+    });
+
+    it('removes a hub when the changes are saved', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        await page.click('.hub-remove');
+        assert.equal(page.stored.myenergiHubs.length, 1);
+        await page.click('#saveHubs');
+        assert.deepEqual(page.stored.myenergiHubs, []);
+    });
+});

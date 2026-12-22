@@ -11,7 +11,7 @@
     "build": "tsc",
     "lint": "eslint .",
     "validate": "homey app validate --level publish",
-    "test": "echo Not implemented!"
+    "test": "node -e \"require('fs').rmSync('.testbuild',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --test \".testbuild/test/**/*.test.js\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -19,6 +19,7 @@
     "@types/node": "^16.18.126",
     "eslint": "^10.6.0",
     "homey": "^4.3.1",
+    "jsdom": "^26.1.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.62.1"
   },

@@ -7,3 +7,5 @@
 /eslint.config.mjs
 /CONTRIBUTING.md
 /CODE_OF_CONDUCT.md
+/test/
+/tsconfig.test.json

@@ -1,0 +1,225 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
+import './support/homey';
+import { flush, useFakeClock } from './support/harness';
+import type { MyEnergiApp } from '../app';
+
+const HUB = { hubname: 'Home', username: '12345678', password: 'key' };
+const CLIENT = 'Home_12345678';
+const DATA = [{ zappi: [] }];
+
+// The requests that would reach myenergi are replaced for each test.
+const real = {
+    status: MyEnergi.prototype.getStatusAll,
+    login: MyEnergiAccount.prototype.login,
+    hubs: MyEnergiAccount.prototype.getHubs,
+    setInterval: global.setInterval,
+    clearInterval: global.clearInterval,
+    setTimeout: global.setTimeout,
+};
+
+let clock: ReturnType<typeof useFakeClock>;
+let answer: () => Promise<any>;
+let requests: number;
+let intervals: Map<number, { poll: () => void; ms: number }>;
+let restarts: (() => void)[];
+let settings: { [key: string]: any };
+let listeners: { [event: string]: (key: string) => void };
+let devices: { store: string; available: boolean }[];
+
+beforeEach(() => {
+    clock = useFakeClock();
+    requests = 0;
+    answer = async () => DATA;
+    MyEnergi.prototype.getStatusAll = () => {
+        requests++;
+        return answer();
+    };
+    intervals = new Map();
+    let nextId = 0;
+    global.setInterval = ((poll: () => void, ms: number) => {
+        intervals.set(++nextId, { poll, ms });
+        return nextId;
+    }) as any;
+    global.clearInterval = ((id: number) => intervals.delete(id)) as any;
+    restarts = [];
+    settings = { myenergiHubs: [HUB] };
+    listeners = {};
+    devices = [];
+});
+
+afterEach(() => {
+    clock.restore();
+    MyEnergi.prototype.getStatusAll = real.status;
+    MyEnergiAccount.prototype.login = real.login;
+    MyEnergiAccount.prototype.getHubs = real.hubs;
+    global.setInterval = real.setInterval;
+    global.clearInterval = real.clearInterval;
+    global.setTimeout = real.setTimeout;
+});
+
+async function startApp() {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const App = require('../app') as new () => MyEnergiApp;
+    const app = new App() as any;
+    app.homey = {
+        settings: {
+            get: (key: string) => settings[key] ?? null,
+            set: (key: string, value: unknown) => { settings[key] = value; },
+            on: (event: string, listener: (key: string) => void) => { listeners[event] = listener; },
+        },
+        // Timer ids start at 1, like real ones.
+        setTimeout: (callback: () => void) => restarts.push(callback),
+        clearTimeout: (id: number) => { restarts[id - 1] = () => { }; },
+        drivers: {
+            getDrivers: () => ({
+                zappi: {
+                    getDevices: () => devices.map(device => ({
+                        getStoreValue: () => device.store,
+                        setAvailable: async () => { device.available = true; },
+                        setUnavailable: async () => { device.available = false; },
+                    })),
+                },
+            }),
+        },
+    };
+    await app.onInit();
+    await flush();
+    return app;
+}
+
+/** Let every hub's update interval pass once. */
+async function poll() {
+    intervals.forEach(interval => interval.poll());
+    await flush();
+}
+
+describe('polling', () => {
+    it('asks each hub at its own interval, and relays the data', async () => {
+        settings.myenergiHubs = [HUB, { hubname: 'Cabin', username: '2', password: 'x', pollInterval: 120 }];
+        const app = await startApp();
+        assert.deepEqual([...intervals.values()].map(i => i.ms), [60000, 120000]);
+        const received: unknown[] = [];
+        app.registerDataUpdateCallback((data: unknown) => received.push(data));
+        await poll();
+        assert.deepEqual(received, [DATA, DATA]);
+        assert.equal(app.maxEnergyGapSeconds, 360);
+    });
+
+    it('goes on when one receiver fails', async () => {
+        const app = await startApp();
+        let received = 0;
+        app.registerDataUpdateCallback(() => { throw new Error('broken'); });
+        app.registerDataUpdateCallback(() => received++);
+        await poll();
+        assert.equal(received, 1);
+        assert.equal(app.errors.length, 1);
+    });
+
+    it('does not ask again while a request is waiting', async () => {
+        let finish!: (data: unknown) => void;
+        answer = () => new Promise(resolve => { finish = resolve; });
+        await startApp();
+        await poll();
+        await poll();
+        assert.equal(requests, 1);
+        answer = async () => DATA;
+        finish(DATA);
+        await flush();
+        await poll();
+        assert.equal(requests, 2);
+    });
+
+    it('marks the devices of the hub unavailable after three failures, and back again', async () => {
+        devices = [{ store: CLIENT, available: true }, { store: 'other', available: true }];
+        answer = async () => [];
+        await startApp();
+        await poll();
+        assert.equal(devices[0].available, true);
+        await poll();
+        assert.deepEqual(devices.map(d => d.available), [false, true]);
+        answer = async () => DATA;
+        await poll();
+        assert.equal(devices[0].available, true);
+    });
+
+    it('counts a request without an answer as failed', async () => {
+        global.setTimeout = ((callback: () => void) => real.setTimeout(callback, 0)) as any;
+        answer = () => new Promise(() => { });
+        const app = await startApp();
+        await new Promise(resolve => real.setTimeout(resolve, 20));
+        assert.match(String(app.errors[0]), /No answer within 30 seconds/);
+    });
+
+    it('shares a fresh answer with devices that start', async () => {
+        const app = await startApp();
+        const client = app.clients[CLIENT];
+        assert.equal(await app.getRecentStatus(client), DATA);
+        assert.equal(requests, 1);
+        clock.advance(31);
+        await app.getRecentStatus(client);
+        assert.equal(requests, 2);
+    });
+});
+
+describe('settings changes', () => {
+    it('restarts once for several saved keys', async () => {
+        await startApp();
+        settings.apiBaseUrl = 'https://s9.myenergi.net';
+        listeners.set('apiBaseUrl');
+        settings.myenergiHubs = [{ ...HUB, pollInterval: 10 }];
+        listeners.set('myenergiHubs');
+        restarts.forEach(restart => restart());
+        await flush();
+        // The old schedule is stopped and one new one runs.
+        assert.deepEqual([...intervals.values()].map(i => i.ms), [10000]);
+        assert.equal(requests, 2);
+    });
+
+    it('ignores settings that do not affect the hubs', async () => {
+        await startApp();
+        listeners.set('fakeClientId');
+        assert.equal(restarts.length, 0);
+    });
+
+    it('gives hubs on the same account one account client', async () => {
+        settings.myenergiAccount = { email: 'a@example.com', password: 'p' };
+        settings.myenergiHubs = [HUB, { hubname: 'Cabin', username: '2', password: 'x' }];
+        const app = await startApp();
+        const [first, second] = Object.values(app.accountClients);
+        assert.ok(first);
+        assert.equal(first, second);
+    });
+});
+
+describe('sign-in checks', () => {
+    it('accepts hub credentials only when data comes back', async () => {
+        const app = await startApp();
+        assert.deepEqual(await app.validateCredentials(HUB), { result: 'ok' });
+        answer = async () => [];
+        assert.deepEqual(await app.validateCredentials(HUB), { result: 'error' });
+    });
+
+    it('tells a wrong password apart from a service that is down', async () => {
+        const app = await startApp();
+        const body = { username: 'a@example.com', password: 'p' };
+        const failWith = (authFailed: boolean) => {
+            MyEnergiAccount.prototype.login = async () => {
+                throw Object.assign(Object.create(MyEnergiAccountError.prototype), { authFailed, message: 'no' });
+            };
+        };
+        failWith(true);
+        assert.equal((await app.validateAccountCredentials(body)).result, 'error');
+        failWith(false);
+        assert.equal((await app.validateAccountCredentials(body)).result, 'unavailable');
+    });
+
+    it('lists the hubs of an account', async () => {
+        const app = await startApp();
+        MyEnergiAccount.prototype.getHubs = async () => [{ hubName: 'Home', serialNo: 12345678, hubPassword: 'key' }] as any;
+        assert.deepEqual(await app.getAccountHubs({ username: 'a@example.com', password: 'p' }),
+            { result: 'ok', hubs: [{ hubName: 'Home', serialNo: '12345678', apiKey: 'key' }] });
+    });
+});
