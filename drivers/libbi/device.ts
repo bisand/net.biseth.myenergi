@@ -1,8 +1,6 @@
-import { Device } from 'homey';
-import { Libbi, LibbiMode, MyEnergi, MyEnergiAccount } from 'myenergi-api';
+import { MyEnergiDevice } from '../../services/MyEnergiDevice';
+import { Libbi, LibbiMode, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { DataCallbackFunction } from '../../dataCallbackFunction';
-import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
@@ -43,9 +41,9 @@ const DISCHARGING_STATES = [6, 8];
 const CHARGE_SETUP_REFRESH_INTERVAL = 5 * 60 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Charge from grid needs your myenergi account email and password. Add them under the myenergi app settings.';
 
-export class LibbiDevice extends Device {
+export class LibbiDevice extends MyEnergiDevice {
 
-  private _dataCallback?: DataCallbackFunction;
+  protected readonly deviceType = 'libbi';
   private _isSolar = false;
   private _stateOfCharge = 0;
   private _state = 0;
@@ -61,17 +59,6 @@ export class LibbiDevice extends Device {
   private _lastChargeSetupRefresh = 0;
   private _syncingAccountCapabilities = false;
 
-  public deviceId!: string;
-  public myenergiClientId!: string;
-
-  /**
-   * The myenergi API client of this device's hub. Looked up on every use, since
-   * the app replaces its clients when the hub credentials change.
-   */
-  public get myenergiClient(): MyEnergi | undefined {
-    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
-  }
-
   /**
    * onInit is called when the device is initialized.
    */
@@ -86,22 +73,14 @@ export class LibbiDevice extends Device {
       await this.setEnergy({}).catch(this.error);
     }
 
-    this.deviceId = this.getData().id;
-    this.myenergiClientId = this.getStoreValue('myenergiClientId');
+    this.identify();
 
     // Make sure capabilities are up to date.
-    await syncCapabilities(this, this.driverCapabilities(), {
-      // The account capabilities are handled by syncAccountCapabilities.
-      ignored: (this.driver as LibbiDriver).accountCapabilities,
-      message: 'Libbi is updating its capabilities and will be back shortly.',
-    }).catch(this.error);
+    await this.updateCapabilities();
     await this.syncAccountCapabilities().catch(this.error);
 
-    this._dataCallback = (data: LibbiData[]) => this.dataUpdated(data);
-    (this.driver as LibbiDriver).registerDataUpdateCallback(this._dataCallback);
-
     try {
-      const libbi = await this.myenergiClient?.getStatusLibbi(this.deviceId).catch(this.error);
+      const libbi = await this.readStatus<Libbi>();
       if (libbi) {
         this.calculateValues(libbi);
         this.setCapabilityValues();
@@ -109,6 +88,7 @@ export class LibbiDevice extends Device {
     } catch (error) {
       this.error(error);
     }
+    this.startDataUpdates();
 
     if (this._isSolar) {
       this.registerCapabilityListener('button.reset_meter', async () => {
@@ -126,57 +106,26 @@ export class LibbiDevice extends Device {
       }
     }
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.InitializeCapabilities();
+      this.reloadCapabilities().catch(this.error);
     });
 
     this.log(`LibbiDevice ${this.deviceId}${this._isSolar ? ' (solar)' : ''} has been initialized`);
   }
 
   /**
-   * Remove and add back all capabilities. Only run when the user asks for it,
-   * since it breaks the flows that use them.
-   */
-  private async InitializeCapabilities(): Promise<void> {
-    await this.setUnavailable('Libbi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
-    this.log(`****** Initializing Libbi sensor capabilities ******`);
-    const caps = this.getCapabilities();
-    const tmpCaps: { [name: string]: unknown } = {};
-    // Remove all capabilities in case the order has changed
-    for (const cap of caps) {
-      try {
-        tmpCaps[cap] = this.getCapabilityValue(cap);
-        await this.removeCapability(cap).catch(this.error);
-        this.log(`*** ${cap} - Removed`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    // Re-apply all capabilities.
-    for (const cap of this.driverCapabilities()) {
-      try {
-        if (this.hasCapability(cap))
-          continue;
-        await this.addCapability(cap).catch(this.error);
-        if (tmpCaps[cap] !== undefined && tmpCaps[cap] !== null)
-          this.setCapabilityValue(cap, tmpCaps[cap]);
-        this.log(`*** ${cap} - Added`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    this.log(`****** Sensor capability initialization complete ******`);
-    this.setAvailable().catch(this.error);
-  }
-
-  /**
    * The capability set this device should have, depending on whether it is
    * the battery or the solar generation device of the Libbi.
    */
-  private driverCapabilities(): string[] {
+  protected driverCapabilities(): string[] {
     const driver = this.driver as LibbiDriver;
     if (this._isSolar)
       return driver.solarCapabilities;
     return this.accountClient ? [...driver.capabilities, ...driver.accountCapabilities] : driver.capabilities;
+  }
+
+  protected capabilitySyncOptions() {
+    // The account capabilities are handled by syncAccountCapabilities.
+    return { ignored: (this.driver as LibbiDriver).accountCapabilities };
   }
 
   /**
@@ -228,8 +177,8 @@ export class LibbiDevice extends Device {
       return;
     this._lastChargeSetupRefresh = Date.now();
     const setup = await accountClient.getLibbiChargeSetup(`${this.deviceId}`);
-    this.setCapabilityValue('libbi_charge_from_grid', !!setup.chargeFromGrid).catch(this.error);
-    this.setCapabilityValue('libbi_charge_target', (setup.energyTarget || 0) / 1000).catch(this.error);
+    this.updateCapability('libbi_charge_from_grid', !!setup.chargeFromGrid).catch(this.error);
+    this.updateCapability('libbi_charge_target', (setup.energyTarget || 0) / 1000).catch(this.error);
   }
 
   private calculateValues(libbi: Libbi) {
@@ -251,26 +200,26 @@ export class LibbiDevice extends Device {
       this.setSolarCapabilityValues();
       return;
     }
-    this.setCapabilityValue('measure_battery', this._stateOfCharge).catch(this.error);
-    this.setCapabilityValue('battery_charging_state', this.getBatteryChargingState()).catch(this.error);
-    this.setCapabilityValue('libbi_mode_selector', `${this._mode}`).catch(this.error);
-    this.setCapabilityValue('libbi_status', this.getStateText()).catch(this.error);
-    this.setCapabilityValue('measure_power', this._batteryPower).catch(this.error);
-    this.setCapabilityValue('measure_power_generated', this._generatedPower).catch(this.error);
-    this.setCapabilityValue('measure_voltage', this._voltage).catch(this.error);
-    this.setCapabilityValue('measure_frequency', this._frequency).catch(this.error);
-    this.setCapabilityValue('charge_session_consumption', this._sessionEnergy).catch(this.error);
+    this.updateCapability('measure_battery', this._stateOfCharge).catch(this.error);
+    this.updateCapability('battery_charging_state', this.getBatteryChargingState()).catch(this.error);
+    this.updateCapability('libbi_mode_selector', `${this._mode}`).catch(this.error);
+    this.updateCapability('libbi_status', this.getStateText()).catch(this.error);
+    this.updateCapability('measure_power', this._batteryPower).catch(this.error);
+    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.error);
+    this.updateCapability('measure_voltage', this._voltage).catch(this.error);
+    this.updateCapability('measure_frequency', this._frequency).catch(this.error);
+    this.updateCapability('charge_session_consumption', this._sessionEnergy).catch(this.error);
 
     // Accumulate charged/discharged energy for the Homey Energy tab.
     if (this.hasCapability('meter_power.charged') && this.hasCapability('meter_power.discharged')) {
       if (this._batteryPower >= 0) {
         const lastChargedPower = Math.max(0, this._lastPowerMeasurement);
         const charged = calculateEnergy(this._lastEnergyCalculation, lastChargedPower, this._batteryPower, this.getCapabilityValue('meter_power.charged') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
-        this.setCapabilityValue('meter_power.charged', charged).catch(this.error);
+        this.updateCapability('meter_power.charged', charged).catch(this.error);
       } else {
         const lastDischargedPower = Math.abs(Math.min(0, this._lastPowerMeasurement));
         const discharged = calculateEnergy(this._lastEnergyCalculation, lastDischargedPower, Math.abs(this._batteryPower), this.getCapabilityValue('meter_power.discharged') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
-        this.setCapabilityValue('meter_power.discharged', discharged).catch(this.error);
+        this.updateCapability('meter_power.discharged', discharged).catch(this.error);
       }
     }
     this._lastPowerMeasurement = this._batteryPower;
@@ -278,14 +227,14 @@ export class LibbiDevice extends Device {
   }
 
   private setSolarCapabilityValues() {
-    this.setCapabilityValue('measure_power', this._generatedPower).catch(this.error);
+    this.updateCapability('measure_power', this._generatedPower).catch(this.error);
 
     // Accumulate generated energy. The inverter can draw a little power at
     // night (slightly negative gen), which must not decrease the meter.
     const generatedPower = Math.max(0, this._generatedPower);
     const lastGeneratedPower = Math.max(0, this._lastPowerMeasurement);
     const meterPower = calculateEnergy(this._lastEnergyCalculation, lastGeneratedPower, generatedPower, this.getCapabilityValue('meter_power') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
-    this.setCapabilityValue('meter_power', meterPower).catch(this.error);
+    this.updateCapability('meter_power', meterPower).catch(this.error);
 
     this._lastPowerMeasurement = this._generatedPower;
     this._lastEnergyCalculation = new Date();
@@ -455,7 +404,7 @@ export class LibbiDevice extends Device {
    * Event handler for data updates.
    * @param data Libbi data
    */
-  private dataUpdated(data: LibbiData[]) {
+  protected dataUpdated(data: LibbiData[]) {
     if (process.env.DEBUG === '1') this.log('Received data from driver.');
     if (!this.getAvailable())
       return;
@@ -494,14 +443,6 @@ export class LibbiDevice extends Device {
     this.log(`LibbiDevice was renamed to ${name}`);
   }
 
-  /**
-   * onDeleted is called when the user deleted the device.
-   */
-  public async onDeleted(): Promise<void> {
-    if (this._dataCallback)
-      (this.driver as LibbiDriver).removeDataUpdateCallback(this._dataCallback);
-    this.log('LibbiDevice has been deleted');
-  }
 }
 
 module.exports = LibbiDevice;

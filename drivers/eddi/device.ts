@@ -1,17 +1,14 @@
-import { Device } from 'homey';
-import { EddiBoost, EddiMode, EddiHeaterStatus, MyEnergi, Eddi } from 'myenergi-api';
-import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
+import { MyEnergiDevice } from '../../services/MyEnergiDevice';
+import { EddiBoost, EddiMode, EddiHeaterStatus, Eddi } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { EddiSettings } from '../../models/EddiSettings';
-import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
 
-export class EddiDevice extends Device {
+export class EddiDevice extends MyEnergiDevice {
 
-  private _dataCallback?: DataCallbackFunction;
+  protected readonly deviceType = 'eddi';
   private _onOff: EddiMode = EddiMode.Off;
   private _heaterStatus: EddiHeaterStatus = EddiHeaterStatus.Boost;
   private _lastHeaterStatus: EddiHeaterStatus = EddiHeaterStatus.Boost;
@@ -47,35 +44,19 @@ export class EddiDevice extends Device {
 
   private _settingsTimeoutHandle?: NodeJS.Timeout;
 
-  public deviceId!: string;
-  public myenergiClientId!: string;
-
-  /**
-   * The myenergi API client of this device's hub. Looked up on every use, since
-   * the app replaces its clients when the hub credentials change.
-   */
-  public get myenergiClient(): MyEnergi | undefined {
-    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
-  }
-
   /**
    * onInit is called when the device is initialized.
    */
   public async onInit() {
     // Make sure capabilities are up to date.
-    await syncCapabilities(this, (this.driver as EddiDriver).capabilities, {
-      message: 'Eddi is updating its capabilities and will be back shortly.',
-    }).catch(this.error);
+    await this.updateCapabilities();
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
-    this._dataCallback = (data: EddiData[]) => this.dataUpdated(data);
-    (this.driver as EddiDriver).registerDataUpdateCallback(this._dataCallback);
-    this.deviceId = this.getData().id;
-    this.myenergiClientId = this.getStoreValue('myenergiClientId');
+    this.identify();
 
     try {
-      const eddi = await this.myenergiClient?.getStatusEddi(this.deviceId);
+      const eddi = await this.readStatus<Eddi>();
       if (eddi) {
         this.calculateValues(eddi, true); // P=U*I -> I=P/U
         this._lastHeaterStatus = this._heaterStatus;
@@ -84,22 +65,9 @@ export class EddiDevice extends Device {
       this.error(error);
     }
 
-    if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.eddiSerial)) {
-      try {
-        const { siteNameResult, eddiNameResult: eddiNameResult } = await (this.driver as EddiDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
-        const hubSerial = Object.keys(siteNameResult)[0];
-        const siteName = Object.values(siteNameResult)[0][0].val;
-        const eddiSerial = eddiNameResult[0]?.key;
-        await this.setSettings({
-          siteName: siteName,
-          hubSerial: hubSerial,
-          eddiSerial: eddiSerial,
-        } as EddiSettings).catch(this.error);
+    this.startDataUpdates();
 
-      } catch (error) {
-        this.error(error);
-      }
-    }
+    await this.fillSiteSettings();
 
     this.setCapabilityValues();
     this.log(`Status: ${this._heaterStatus}`);
@@ -125,46 +93,10 @@ export class EddiDevice extends Device {
       this.setCapabilityValue('meter_power_diverted', 0);
     });
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.InitializeCapabilities();
+      this.reloadCapabilities().catch(this.error);
     });
 
     this.log('EddiDevice has been initialized');
-  }
-
-  /**
-   * Remove and add back all capabilities. Only run when the user asks for it,
-   * since it breaks the flows that use them.
-   */
-  private async InitializeCapabilities(): Promise<void> {
-    await this.setUnavailable('Eddi is currently doing some maintenance tasks and will be back shortly.').catch(this.error);
-    this.log(`****** Initializing Eddi sensor capabilities ******`);
-    const caps = this.getCapabilities();
-    const tmpCaps: { [name: string]: unknown } = {};
-    // Remove all capabilities in case the order has changed
-    for (const cap of caps) {
-      try {
-        tmpCaps[cap] = this.getCapabilityValue(cap);
-        await this.removeCapability(cap).catch(this.error);
-        this.log(`*** ${cap} - Removed`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    // Re-apply all capabilities.
-    for (const cap of (this.driver as EddiDriver).capabilities) {
-      try {
-        if (this.hasCapability(cap))
-          continue;
-        await this.addCapability(cap).catch(this.error);
-        if (tmpCaps[cap] !== undefined && tmpCaps[cap] !== null)
-          this.setCapabilityValue(cap, tmpCaps[cap]);
-        this.log(`*** ${cap} - Added`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    this.log(`****** Sensor capability initialization complete ******`);
-    this.setAvailable().catch(this.error);
   }
 
   private calculateValues(eddi: Eddi, initializing = false) {
@@ -188,9 +120,9 @@ export class EddiDevice extends Device {
     this._generatedPower = eddi.gen ? eddi.gen : 0;
     this._divertedPower = eddi.div ? eddi.div : 0;
     this._gridPower = eddi.grd ? eddi.grd : 0;
-    this._ct1Current = (this._systemVoltage > 0) ? (this._ct1Power / this._systemVoltage) : 0; // P=U*I -> I=P/U
-    this._ct2Current = (this._systemVoltage > 0) ? (this._ct2Power / this._systemVoltage) : 0; // P=U*I -> I=P/U
-    this._ct3Current = (this._systemVoltage > 0) ? (this._ct3Power / this._systemVoltage) : 0; // P=U*I -> I=P/U
+    this._ct1Current = (this._systemVoltage > 0) ? Math.round(this._ct1Power / this._systemVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
+    this._ct2Current = (this._systemVoltage > 0) ? Math.round(this._ct2Power / this._systemVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
+    this._ct3Current = (this._systemVoltage > 0) ? Math.round(this._ct3Power / this._systemVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
     const lastTp1 = this._tp1;
     const lastTp2 = this._tp2;
     this._tp1 = this.getValidTemperature(eddi.tp1);
@@ -298,26 +230,26 @@ export class EddiDevice extends Device {
   }
 
   private setCapabilityValues() {
-    this.setCapabilityValue('onoff', this._onOff !== EddiMode.Off).catch(this.error);
-    this.setCapabilityValue('measure_temperature.tp1', this._tp1).catch(this.error);
-    this.setCapabilityValue('measure_temperature.tp2', this._tp2).catch(this.error);
-    this.setCapabilityValue('heater_status', `${this._heaterStatus}`).catch(this.error);
-    this.setCapabilityValue('heater_1_name', `${this._heater1Name}`).catch(this.error);
-    this.setCapabilityValue('heater_2_name', `${this._heater2Name}`).catch(this.error);
-    this.setCapabilityValue('measure_voltage', this._systemVoltage).catch(this.error);
-    this.setCapabilityValue('measure_frequency', this._systemFrequency).catch(this.error);
-    this.setCapabilityValue('ct1_type', this._ct1Type).catch(this.error);
-    this.setCapabilityValue('ct2_type', this._ct2Type).catch(this.error);
-    this.setCapabilityValue('ct3_type', this._ct3Type).catch(this.error);
-    this.setCapabilityValue('measure_power_ct1', this._ct1Power).catch(this.error);
-    this.setCapabilityValue('measure_power_ct2', this._ct2Power).catch(this.error);
-    this.setCapabilityValue('measure_power_ct3', this._ct3Power).catch(this.error);
-    this.setCapabilityValue('measure_current_ct1', this._ct1Current).catch(this.error);
-    this.setCapabilityValue('measure_current_ct2', this._ct2Current).catch(this.error);
-    this.setCapabilityValue('measure_current_ct3', this._ct3Current).catch(this.error);
-    this.setCapabilityValue('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.error);
-    this.setCapabilityValue('measure_power_generated', this._generatedPower).catch(this.error);
-    this.setCapabilityValue('measure_power_diverted', this._divertedPower).catch(this.error);
+    this.updateCapability('onoff', this._onOff !== EddiMode.Off).catch(this.error);
+    this.updateCapability('measure_temperature.tp1', this._tp1).catch(this.error);
+    this.updateCapability('measure_temperature.tp2', this._tp2).catch(this.error);
+    this.updateCapability('heater_status', `${this._heaterStatus}`).catch(this.error);
+    this.updateCapability('heater_1_name', `${this._heater1Name}`).catch(this.error);
+    this.updateCapability('heater_2_name', `${this._heater2Name}`).catch(this.error);
+    this.updateCapability('measure_voltage', this._systemVoltage).catch(this.error);
+    this.updateCapability('measure_frequency', this._systemFrequency).catch(this.error);
+    this.updateCapability('ct1_type', this._ct1Type).catch(this.error);
+    this.updateCapability('ct2_type', this._ct2Type).catch(this.error);
+    this.updateCapability('ct3_type', this._ct3Type).catch(this.error);
+    this.updateCapability('measure_power_ct1', this._ct1Power).catch(this.error);
+    this.updateCapability('measure_power_ct2', this._ct2Power).catch(this.error);
+    this.updateCapability('measure_power_ct3', this._ct3Power).catch(this.error);
+    this.updateCapability('measure_current_ct1', this._ct1Current).catch(this.error);
+    this.updateCapability('measure_current_ct2', this._ct2Current).catch(this.error);
+    this.updateCapability('measure_current_ct3', this._ct3Current).catch(this.error);
+    this.updateCapability('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.error);
+    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.error);
+    this.updateCapability('measure_power_diverted', this._divertedPower).catch(this.error);
 
     const maxGap = (this.homey.app as MyEnergiApp).maxEnergyGapSeconds;
     const meter_power_prev = this.getCapabilityValue('meter_power');
@@ -338,11 +270,11 @@ export class EddiDevice extends Device {
     this._lastDivertedPower = this._divertedPower;
     this._lastEnergyCalculation = new Date();
 
-    this.setCapabilityValue('meter_power_ct1', meter_power_ct1_prev + meter_power_ct1).catch(this.error);
-    this.setCapabilityValue('meter_power_ct2', meter_power_ct2_prev + meter_power_ct2).catch(this.error);
-    this.setCapabilityValue('meter_power_ct3', meter_power_ct3_prev + meter_power_ct3).catch(this.error);
-    this.setCapabilityValue('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.error);
-    this.setCapabilityValue('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.error);
+    this.updateCapability('meter_power_ct1', meter_power_ct1_prev + meter_power_ct1).catch(this.error);
+    this.updateCapability('meter_power_ct2', meter_power_ct2_prev + meter_power_ct2).catch(this.error);
+    this.updateCapability('meter_power_ct3', meter_power_ct3_prev + meter_power_ct3).catch(this.error);
+    this.updateCapability('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.error);
+    this.updateCapability('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.error);
 
     // Only CTs selected for the power calculation contribute to the total
     // energy (the per-CT meters above always accumulate for reference).
@@ -351,37 +283,10 @@ export class EddiDevice extends Device {
       + (this.includeCT(this._ct2Type, this._settings.includeCT2) ? meter_power_ct2 : 0)
       + (this.includeCT(this._ct3Type, this._settings.includeCT3) ? meter_power_ct3 : 0)
       - meter_power_gen;
-    this.setCapabilityValue('meter_power', meter_power_prev + meter_power_total).catch(this.error);
+    this.updateCapability('meter_power', meter_power_prev + meter_power_total).catch(this.error);
   }
 
-  private validateCapabilities() {
-    this.log(`Validating Eddi capabilities...`);
-    const caps = this.getCapabilities();
-    caps.forEach(async cap => {
-      if (!(this.driver as EddiDriver).capabilities.includes(cap)) {
-        try {
-          await this.removeCapability(cap);
-          this.log(`${cap} - Removed`);
-        } catch (error) {
-          this.error(error);
-        }
-      }
-    });
-    (this.driver as EddiDriver).capabilities.forEach(async cap => {
-      try {
-        if (!this.hasCapability(cap)) {
-          await this.addCapability(cap);
-          this.log(`${cap} - Added`);
-        } else {
-          this.log(`${cap} - OK`);
-        }
-      } catch (error) {
-        this.error(error);
-      }
-    });
-  }
-
-  private dataUpdated(data: EddiData[]) {
+  protected dataUpdated(data: EddiData[]) {
     if (process.env.DEBUG === '1') this.log('Received data from driver.');
     if (data) {
       data.forEach((eddi: EddiData) => {
@@ -545,28 +450,6 @@ export class EddiDevice extends Device {
       clearTimeout(this._settingsTimeoutHandle);
     }, 1000);
   }
-  /**
-   * onRenamed is called when the user updates the device's name.
-   * This method can be used this to synchronise the name to the device.
-   * @param {string} name The new name
-   */
-  public async onRenamed(name: string) {
-    const result = await this.myenergiClient?.setAppKey(`E${this.deviceId}`, name).catch(this.error) as KeyValue[];
-    if (result && result.length && result[0].val === name)
-      this.log(`EddiDevice was renamed to ${name}`);
-    else
-      this.error(`Failed to rename EddiDevice to ${name} at myenergi`);
-  }
-
-  /**
-   * onDeleted is called when the user deleted the device.
-   */
-  public async onDeleted() {
-    if (this._dataCallback)
-      (this.driver as EddiDriver).removeDataUpdateCallback(this._dataCallback);
-    this.log('EddiDevice has been deleted');
-  }
-
 }
 
 module.exports = EddiDevice;

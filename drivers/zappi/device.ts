@@ -1,10 +1,7 @@
-import { Device } from 'homey';
-import { AccountVehicle, MyEnergi, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
-import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
+import { MyEnergiDevice } from '../../services/MyEnergiDevice';
+import { AccountVehicle, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { ZappiSettings } from '../../models/ZappiSettings';
-import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { ZappiDriver } from './driver';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
@@ -22,12 +19,12 @@ const SINGLE_CHARGE_NAME = 'Homey';
 const COMMAND_SETTLE_MS = 30 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
-export class ZappiDevice extends Device {
+export class ZappiDevice extends MyEnergiDevice {
 
+  protected readonly deviceType = 'zappi';
   private _accountDeviceId = '';
   private _accountDeviceIdClient?: MyEnergiAccount;
 
-  private _dataCallback?: DataCallbackFunction;
   private _chargeMode: ZappiChargeMode = ZappiChargeMode.Fast;
   public get chargeMode(): ZappiChargeMode {
     return this._chargeMode;
@@ -108,17 +105,6 @@ export class ZappiDevice extends Device {
   private _lastChargingPower = 0;
   private _settingsTimeoutHandle!: NodeJS.Timeout;
 
-  public deviceId!: string;
-  public myenergiClientId!: string;
-
-  /**
-   * The myenergi API client of this device's hub. Looked up on every use, since
-   * the app replaces its clients when the hub credentials change.
-   */
-  public get myenergiClient(): MyEnergi | undefined {
-    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
-  }
-
     /**
    * Athom added an EV Charger class – migrate existing Zappi devices to the new class.
    */
@@ -150,20 +136,14 @@ export class ZappiDevice extends Device {
     }
 
     // Make sure capabilities are up to date.
-    await syncCapabilities(this, (this.driver as ZappiDriver).capabilities, {
-      ordered: ['charge_mode_selector', 'zappi_phase_setting'],
-      message: 'Zappi is updating its capabilities and will be back shortly.',
-    }).catch(this.error);
+    await this.updateCapabilities();
 
     this._settings = this.getSettings();
-    this._dataCallback = (data: ZappiData[]) => this.dataUpdated(data);
-    (this.driver as ZappiDriver).registerDataUpdateCallback(this._dataCallback);
-    this.deviceId = this.getData().id;
-    this.myenergiClientId = this.getStoreValue('myenergiClientId');
+    this.identify();
 
     try {
       // Collect data.
-      const zappi = await this.myenergiClient?.getStatusZappi(this.deviceId).catch(this.error);
+      const zappi = await this.readStatus<Zappi>();
       if (zappi) {
         this.calculateValues(zappi, true); // P=U*I -> I=P/U
         if (this._chargeMode !== ZappiChargeMode.Off) {
@@ -173,23 +153,9 @@ export class ZappiDevice extends Device {
     } catch (error) {
       this.error(error);
     }
+    this.startDataUpdates();
 
-    if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.zappiSerial)) {
-      try {
-        const { siteNameResult, zappiNameResult } = await (this.driver as ZappiDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
-        const hubSerial = Object.keys(siteNameResult)[0];
-        const siteName = Object.values(siteNameResult)[0][0].val;
-        const zappiSerial = zappiNameResult[0]?.key;
-        await this.setSettings({
-          siteName: siteName,
-          hubSerial: hubSerial,
-          zappiSerial: zappiSerial,
-        } as ZappiSettings).catch(this.error);
-
-      } catch (error) {
-        this.error(error);
-      }
-    }
+    await this.fillSiteSettings();
 
     // Set capabilities
     this.setCapabilityValues();
@@ -205,92 +171,56 @@ export class ZappiDevice extends Device {
       this.setCapabilityValue('meter_power', 0);
     });
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.InitializeCapabilities();
+      this.reloadCapabilities().catch(this.error);
     });
 
     this.log(`ZappiDevice ${this.deviceId} has been initialized`);
   }
 
-  /**
-   * Remove and add back all capabilities. Only run when the user asks for it,
-   * since it breaks the flows that use them.
-   */
-  private async InitializeCapabilities(): Promise<void> {
-    await this.setUnavailable('Zappi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
-    this.log(`****** Initializing Zappi sensor capabilities ******`);
-    const caps = this.getCapabilities();
-    const tmpCaps: { [name: string]: unknown } = {};
-    // Remove all capabilities in case the order has changed
-    for (const cap of caps) {
-      try {
-        tmpCaps[cap] = this.getCapabilityValue(cap);
-        await this.removeCapability(cap).catch(this.error);
-        this.log(`*** ${cap} - Removed`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    // Re-apply all capabilities.
-    for (const cap of (this.driver as ZappiDriver).capabilities) {
-      try {
-        if (this.hasCapability(cap))
-          continue;
-        await this.addCapability(cap).catch(this.error);
-        if (tmpCaps[cap] !== undefined && tmpCaps[cap] !== null)
-          this.setCapabilityValue(cap, tmpCaps[cap]);
-        this.log(`*** ${cap} - Added`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    this.log(`****** Sensor capability initialization complete ******`);
-    this.setAvailable().catch(this.error);
-  }
-
-  private getRndInteger(min: number, max: number): number {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+  protected capabilitySyncOptions() {
+    return { ordered: ['charge_mode_selector', 'zappi_phase_setting'] };
   }
 
   /**
    * Set capability values from collected values.
    */
   private setCapabilityValues(): void {
-    this.setCapabilityValue('onoff', this._chargeMode !== ZappiChargeMode.Off).catch(this.error);
-    this.setCapabilityValue('charge_mode', `${this._chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_selector', `${this._chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charger_status', `${this._chargerStatus}`).catch(this.error);
-    this.setCapabilityValue('charger_status_txt', `${this.getChargerStatusText(this._chargerStatus, this._deviceState)}`).catch(this.error);
-    this.setCapabilityValue('measure_power', this._chargingPower ? this._chargingPower : 0).catch(this.error);
-    this.setCapabilityValue('measure_voltage', this._chargingVoltage ? this._chargingVoltage : 0).catch(this.error);
-    this.setCapabilityValue('measure_current', this._chargingCurrent ? this._chargingCurrent : 0).catch(this.error);
-    this.setCapabilityValue('charge_session_consumption', this._chargeAdded ? this._chargeAdded : 0).catch(this.error);
-    this.setCapabilityValue('measure_frequency', this._frequency ? this._frequency : 0).catch(this.error);
-    this.setCapabilityValue('minimum_green_level', this._minimumGreenLevel).catch(this.error);
-    this.setCapabilityValue('set_minimum_green_level', this._minimumGreenLevel).catch(this.error);
-    this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(this._boostMode)}`).catch(this.error);
-    this.setCapabilityValue('zappi_boost_kwh', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwh : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwh : 0))).catch(this.error);
-    this.setCapabilityValue('zappi_boost_kwh_remaining', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwhRemaining : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwhRemaining : 0))).catch(this.error);
-    this.setCapabilityValue('zappi_boost_time', `${this._boostSmartTime}`).catch(this.error);
-    this.setCapabilityValue('ev_connected', this._chargerStatus !== ZappiStatus.EvDisconnected).catch(this.error);
-    this.setCapabilityValue('charger_locked', this._chargerLocked).catch(this.error);
+    this.updateCapability('onoff', this._chargeMode !== ZappiChargeMode.Off).catch(this.error);
+    this.updateCapability('charge_mode', `${this._chargeMode}`).catch(this.error);
+    this.updateCapability('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.error);
+    this.updateCapability('charge_mode_selector', `${this._chargeMode}`).catch(this.error);
+    this.updateCapability('charger_status', `${this._chargerStatus}`).catch(this.error);
+    this.updateCapability('charger_status_txt', `${this.getChargerStatusText(this._chargerStatus, this._deviceState)}`).catch(this.error);
+    this.updateCapability('measure_power', this._chargingPower ? this._chargingPower : 0).catch(this.error);
+    this.updateCapability('measure_voltage', this._chargingVoltage ? this._chargingVoltage : 0).catch(this.error);
+    this.updateCapability('measure_current', this._chargingCurrent ? this._chargingCurrent : 0).catch(this.error);
+    this.updateCapability('charge_session_consumption', this._chargeAdded ? this._chargeAdded : 0).catch(this.error);
+    this.updateCapability('measure_frequency', this._frequency ? this._frequency : 0).catch(this.error);
+    this.updateCapability('minimum_green_level', this._minimumGreenLevel).catch(this.error);
+    this.updateCapability('set_minimum_green_level', this._minimumGreenLevel).catch(this.error);
+    this.updateCapability('zappi_boost_mode', `${this.getBoostModeText(this._boostMode)}`).catch(this.error);
+    this.updateCapability('zappi_boost_kwh', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwh : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwh : 0))).catch(this.error);
+    this.updateCapability('zappi_boost_kwh_remaining', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwhRemaining : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwhRemaining : 0))).catch(this.error);
+    this.updateCapability('zappi_boost_time', `${this._boostSmartTime}`).catch(this.error);
+    this.updateCapability('ev_connected', this._chargerStatus !== ZappiStatus.EvDisconnected).catch(this.error);
+    this.updateCapability('charger_locked', this._chargerLocked).catch(this.error);
     if (this._phaseSetting !== null) {
-      this.setCapabilityValue('zappi_phase_setting', `${this._phaseSetting}`).catch(this.error);
+      this.updateCapability('zappi_phase_setting', `${this._phaseSetting}`).catch(this.error);
     }
-    this.setCapabilityValue('measure_power_house', this._housePower).catch(this.error);
+    this.updateCapability('measure_power_house', this._housePower).catch(this.error);
     for (let i = 0; i < 6; i++) {
-      this.setCapabilityValue(`ct${i + 1}_type`, this._ctTypes[i]).catch(this.error);
-      this.setCapabilityValue(`measure_power_ct${i + 1}`, this._ctPowers[i]).catch(this.error);
+      this.updateCapability(`ct${i + 1}_type`, this._ctTypes[i]).catch(this.error);
+      this.updateCapability(`measure_power_ct${i + 1}`, this._ctPowers[i]).catch(this.error);
     }
     const evChargerChargingState = this.getEvChargerChargingState();
-    this.setCapabilityValue('evcharger_charging_state', evChargerChargingState).catch(this.error);
-    this.setCapabilityValue('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.error);
+    this.updateCapability('evcharger_charging_state', evChargerChargingState).catch(this.error);
+    this.updateCapability('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.error);
 
     const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.getCapabilityValue('meter_power'), (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
     this._lastChargingPower = this._chargingPower;
     this._lastEnergyCalculation = new Date();
 
-    this.setCapabilityValue('meter_power', meter_power).catch(this.error);
+    this.updateCapability('meter_power', meter_power).catch(this.error);
   }
 
   /**
@@ -343,7 +273,7 @@ export class ZappiDevice extends Device {
   /**
    * Assign and calculate values from Zappi.
    */
-  private async calculateValues(zappi: Zappi, initializing = false): Promise<void> {
+  private calculateValues(zappi: Zappi, initializing = false): void {
     this._chargeMode = zappi.zmo;
     this._chargerStatus = zappi.pst as ZappiStatus;
     // Bit 0 of the lck bit field is "locked now"; the remaining bits are
@@ -399,7 +329,7 @@ export class ZappiDevice extends Device {
     this._chargeAdded = zappi.che ? zappi.che : 0;
     this._frequency = zappi.frq ? zappi.frq : 0;
     this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
-    this._chargingCurrent = (this._chargingVoltage > 0) ? (this._chargingPower / this._chargingVoltage) : 0; // P=U*I -> I=P/U
+    this._chargingCurrent = (this._chargingVoltage > 0) ? Math.round(this._chargingPower / this._chargingVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
 
     this._boostMode = (zappi.bsm === 1 && zappi.tbk ? ZappiBoostMode.Manual : (zappi.bss === 1 ? ZappiBoostMode.Smart : ZappiBoostMode.Stop));
     this._boostManualKwh = zappi.tbk ? zappi.tbk : 0;
@@ -565,7 +495,7 @@ export class ZappiDevice extends Device {
    * Event handler for data updates.
    * @param data Zappi data
    */
-  private async dataUpdated(data: ZappiData[]): Promise<void> {
+  protected async dataUpdated(data: ZappiData[]): Promise<void> {
     if (process.env.DEBUG === '1') this.log('Received data from driver.');
     if (!this.getAvailable())
       return;
@@ -617,12 +547,12 @@ export class ZappiDevice extends Device {
         const joules = records.reduce((sum, record) =>
           sum + (record.h1d ?? 0) + (record.h1b ?? 0) + (record.h2d ?? 0) + (record.h2b ?? 0) + (record.h3d ?? 0) + (record.h3b ?? 0), 0);
         const chargedToday = joules / 3600000;
-        await this.setCapabilityValue('charge_energy_today', Math.round(chargedToday * 100) / 100);
+        await this.updateCapability('charge_energy_today', Math.round(chargedToday * 100) / 100);
         await this.setStoreValue('chargedTodayDate', today);
       } else if (this.getStoreValue('chargedTodayDate') !== today) {
         // A failed request also gives no records, so a value from today is
         // kept. Only a value from an earlier day is cleared.
-        await this.setCapabilityValue('charge_energy_today', 0);
+        await this.updateCapability('charge_energy_today', 0);
       }
     } catch (error) {
       this.error(`Updating charged today failed:\n${error}`);
@@ -1126,28 +1056,6 @@ export class ZappiDevice extends Device {
       this._settings.siteName = newSettings.siteName;
       await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
     }
-  }
-
-  /**
-   * onRenamed is called when the user updates the device's name.
-   * This method can be used this to synchronise the name to the device.
-   * @param {string} name The new name
-   */
-  public async onRenamed(name: string): Promise<void> {
-    const result = await this.myenergiClient?.setAppKey(`Z${this.deviceId}`, name).catch(this.error) as KeyValue[];
-    if (result && result.length && result[0].val === name)
-      this.log(`ZappiDevice was renamed to ${name}`);
-    else
-      this.error(`Failed to rename ZappiDevice to ${name} at myenergi`);
-  }
-
-  /**
-   * onDeleted is called when the user deleted the device.
-   */
-  public async onDeleted(): Promise<void> {
-    if (this._dataCallback)
-      (this.driver as ZappiDriver).removeDataUpdateCallback(this._dataCallback);
-    this.log('ZappiDevice has been deleted');
   }
 
 }

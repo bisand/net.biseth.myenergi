@@ -14,17 +14,26 @@ import { resolveHubAccount, withTimeout } from './tools';
 
 // How long a status request may take before it counts as failed.
 const POLL_TIMEOUT_MS = 30 * 1000;
+// How long a status answer is new enough to start devices with.
+const STATUS_REUSE_MS = 30 * 1000;
+// The settings page saves several keys in a row. They give one restart.
+const RESTART_DELAY_MS = 500;
+const DEFAULT_POLL_SECONDS = 60;
 
 export class MyEnergiApp extends Homey.App {
 
-  private _dataUpdateInterval: number = 60 * 1000;
+  // The longest poll interval of the hubs.
+  private _dataUpdateInterval: number = DEFAULT_POLL_SECONDS * 1000;
   private _dataUpdateCallbacks: DataCallbackFunction[] = [];
   private _apiBaseUrl = 'https://s18.myenergi.net';
 
   public clients: { [name: string]: MyEnergi } = {};
   // myenergi account API clients, only for hubs with an account email and password.
   public accountClients: { [name: string]: MyEnergiAccount } = {};
-  private _schedulerService!: SchedulerService;
+  // One per hub, since each hub has its own poll interval.
+  private _schedulers: SchedulerService[] = [];
+  private _statusRequests = new WeakMap<MyEnergi, { at: number; request: Promise<unknown[]> }>();
+  private _restartTimer?: NodeJS.Timeout;
   public fakeClientId = '';
   // Failed status polls in a row, per client.
   private _failedPolls: { [clientId: string]: number } = {};
@@ -42,6 +51,7 @@ export class MyEnergiApp extends Homey.App {
     this.accountClients = {};
     const signedInAccount = this.homey.settings.get('myenergiAccount');
     const accountClientsByAccount: { [key: string]: MyEnergiAccount } = {};
+    const pollIntervals: { [clientId: string]: number } = {};
     if (hubs) {
       this.clients = {};
       if (process.env.DEBUG === '1') {
@@ -52,7 +62,7 @@ export class MyEnergiApp extends Homey.App {
         this.clients[this.fakeClientId] = new MyEnergiFake('hub.username', 'hub.password', 'https://fake.url');
         this.accountClients[this.fakeClientId] = new MyEnergiAccountFake('account.email', 'account.password');
       }
-      hubs.forEach((hub: MyEnergiHub, index: number) => {
+      hubs.forEach((hub: MyEnergiHub) => {
         // this.log(hub);
         this.clients[`${hub.hubname}_${hub.username}`] = new MyEnergi(hub.username, hub.password, this._apiBaseUrl);
         const account = resolveHubAccount(hub, signedInAccount);
@@ -63,33 +73,59 @@ export class MyEnergiApp extends Homey.App {
             accountClientsByAccount[accountKey] = new MyEnergiAccount(account.email, account.password);
           this.accountClients[`${hub.hubname}_${hub.username}`] = accountClientsByAccount[accountKey];
         }
-        if (index === 0) {
-          this._dataUpdateInterval = hub.pollInterval * 1000;
-        }
+        pollIntervals[`${hub.hubname}_${hub.username}`] = (Number(hub.pollInterval) || DEFAULT_POLL_SECONDS) * 1000;
         this.log(`Added hub ${hub.hubname} with url ${this._apiBaseUrl}`);
       });
     }
 
-    const runDataUpdate = () => {
-      const updateInterval: number = this._dataUpdateInterval / 1000;
-      this.log(`Starting scheduled data update. Running every ${updateInterval} seconds.`);
-      if (this.clients) {
-        Object.keys(this.clients).forEach(c => {
-          this.pollHub(c).catch(this.error);
-        });
-      }
-    }
-
-    runDataUpdate();
-    if (!this._schedulerService) {
-      this._schedulerService = new SchedulerService(runDataUpdate, this._dataUpdateInterval);
-    } else {
-      this._schedulerService.stop();
-    }
-
-    this._schedulerService.start(this._dataUpdateInterval);
+    this._schedulers.forEach(scheduler => scheduler.stop());
+    this._schedulers = Object.keys(this.clients).map(clientId => {
+      const interval = pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
+      const poll = () => {
+        this.pollHub(clientId).catch(this.error);
+      };
+      this.log(`Fetching data for ${clientId} every ${interval / 1000} seconds.`);
+      poll();
+      const scheduler = new SchedulerService(poll, interval);
+      scheduler.start();
+      return scheduler;
+    });
+    this._dataUpdateInterval = Math.max(DEFAULT_POLL_SECONDS * 1000, ...Object.values(pollIntervals));
 
     this.log(`Client init complete.`);
+  }
+
+  private requestStatus(client: MyEnergi): Promise<unknown[]> {
+    // The API client has no time limit of its own.
+    const request = withTimeout(client.getStatusAll() as Promise<unknown[]>, POLL_TIMEOUT_MS);
+    this._statusRequests.set(client, { at: Date.now(), request });
+    return request;
+  }
+
+  /**
+   * The status of a hub, without a new request when one was just made. Used by
+   * devices that start, so that they do not ask the hub one by one.
+   */
+  public async getRecentStatus(client: MyEnergi): Promise<unknown[]> {
+    const last = this._statusRequests.get(client);
+    if (last && Date.now() - last.at < STATUS_REUSE_MS) {
+      const data = await last.request.catch(() => undefined);
+      if (Array.isArray(data) && data.length > 0)
+        return data;
+    }
+    const data = await this.requestStatus(client);
+    return Array.isArray(data) ? data : [];
+  }
+
+  /**
+   * Restart the clients after a settings change.
+   */
+  private scheduleRestart() {
+    if (this._restartTimer)
+      this.homey.clearTimeout(this._restartTimer);
+    this._restartTimer = this.homey.setTimeout(() => {
+      this.initClients(this.homey.settings.get('myenergiHubs')).catch(this.error);
+    }, RESTART_DELAY_MS);
   }
 
   /**
@@ -103,8 +139,7 @@ export class MyEnergiApp extends Homey.App {
     this._pollingClients.add(client);
     try {
       this.log(`Fetching data for ${clientId}`);
-      // The API client has no time limit of its own.
-      const data = await withTimeout(client.getStatusAll(), POLL_TIMEOUT_MS).catch(this.error);
+      const data = await this.requestStatus(client).catch(this.error);
       // The clients were replaced while waiting, so this answer is out of date.
       if (this.clients[clientId] !== client)
         return;
@@ -215,13 +250,13 @@ export class MyEnergiApp extends Homey.App {
         this.log(`Saved myenergiHubs ${JSON.stringify(hubs, (k, v) => (k === 'password' || k === 'accountPassword') ? '***' : v)}`);
       }
       if (key === 'apiBaseUrl' || key === 'myenergiHubs' || key === 'myenergiAccount')
-        this.initClients(hubs);
+        this.scheduleRestart();
     });
 
     // Signing out removes the signed-in account.
     this.homey.settings.on('unset', async key => {
       if (key === 'myenergiAccount')
-        this.initClients(this.homey.settings.get('myenergiHubs'));
+        this.scheduleRestart();
     });
 
     this.log('myenergi app has been initialized');

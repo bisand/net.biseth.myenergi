@@ -1,12 +1,8 @@
-import { Device } from 'homey';
-import { Harvi, MyEnergi } from 'myenergi-api';
-import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
+import { MyEnergiDevice } from '../../services/MyEnergiDevice';
+import { Harvi } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { HarviSettings } from '../../models/HarviSettings';
-import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateDirectionalEnergy, calculateEnergy, isDataStale } from '../../tools';
-import { HarviDriver } from './driver';
 import { HarviData } from "./HarviData";
 
 /**
@@ -16,9 +12,9 @@ function stableStringify(obj?: Record<string, unknown>): string {
   return JSON.stringify(Object.entries(obj ?? {}).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-class HarviDevice extends Device {
+class HarviDevice extends MyEnergiDevice {
 
-  private _dataCallback?: DataCallbackFunction;
+  protected readonly deviceType = 'harvi';
   private _ectp1 = 0;
   private _ectp2 = 0;
   private _ectp3 = 0;
@@ -33,17 +29,6 @@ class HarviDevice extends Device {
   private _settings!: HarviSettings;
   private _powerCalculationModeSetToAuto!: boolean;
   private _settingsTimeoutHandle!: NodeJS.Timeout;
-
-  public deviceId!: string;
-  public myenergiClientId!: string;
-
-  /**
-   * The myenergi API client of this device's hub. Looked up on every use, since
-   * the app replaces its clients when the hub credentials change.
-   */
-  public get myenergiClient(): MyEnergi | undefined {
-    return (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
-  }
 
   private isSolarRole(): boolean {
     return this._settings.energyRole === 'solarpanel';
@@ -86,20 +71,15 @@ class HarviDevice extends Device {
   public async onInit() {
 
     // Make sure capabilities are up to date.
-    await syncCapabilities(this, (this.driver as HarviDriver).capabilities, {
-      message: 'Harvi is updating its capabilities and will be back shortly.',
-    }).catch(this.error);
+    await this.updateCapabilities();
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
-    this._dataCallback = (data: HarviData[]) => this.dataUpdated(data);
-    (this.driver as HarviDriver).registerDataUpdateCallback(this._dataCallback);
-    this.deviceId = this.getData().id;
+    this.identify();
     this.log(`Device ID: ${this.deviceId}`);
-    this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
     try {
-      const harvi = await this.myenergiClient?.getStatusHarvi(this.deviceId);
+      const harvi = await this.readStatus<Harvi>();
       if (harvi) {
         this.calculateValues(harvi);
       }
@@ -107,29 +87,16 @@ class HarviDevice extends Device {
       this.error(error);
     }
 
-    if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.harviSerial)) {
-      try {
-        const { siteNameResult, harviNameResult } = await (this.driver as HarviDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
-        const hubSerial = Object.keys(siteNameResult)[0];
-        const siteName = Object.values(siteNameResult)[0][0].val;
-        const harviSerial = harviNameResult[0]?.key;
-        await this.setSettings({
-          siteName: siteName,
-          hubSerial: hubSerial,
-          harviSerial: harviSerial,
-        } as HarviSettings).catch(this.error);
+    this.startDataUpdates();
 
-      } catch (error) {
-        this.error(error);
-      }
-    }
+    await this.fillSiteSettings();
 
     // Set capabilities
     this.setCapabilityValues();
 
     this.registerCapabilityListener('button.reset_meter', () => this.resetEnergyMeters());
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.InitializeCapabilities();
+      this.reloadCapabilities().catch(this.error);
     });
 
     this.log('HarviDevice has been initialized');
@@ -143,42 +110,6 @@ class HarviDevice extends Device {
       if (this.hasCapability(cap))
         await this.setCapabilityValue(cap, 0);
     }
-  }
-
-  /**
-   * Remove and add back all capabilities. Only run when the user asks for it,
-   * since it breaks the flows that use them.
-   */
-  private async InitializeCapabilities(): Promise<void> {
-    await this.setUnavailable('Harvi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
-    this.log(`****** Initializing Harvi sensor capabilities ******`);
-    const caps = this.getCapabilities();
-    const tmpCaps: { [name: string]: unknown } = {};
-    // Remove all capabilities in case the order has changed
-    for (const cap of caps) {
-      try {
-        tmpCaps[cap] = this.getCapabilityValue(cap);
-        await this.removeCapability(cap).catch(this.error);
-        this.log(`*** ${cap} - Removed`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    // Re-apply all capabilities.
-    for (const cap of (this.driver as HarviDriver).capabilities) {
-      try {
-        if (this.hasCapability(cap))
-          continue;
-        await this.addCapability(cap).catch(this.error);
-        if (tmpCaps[cap] !== undefined && tmpCaps[cap] !== null)
-          this.setCapabilityValue(cap, tmpCaps[cap]);
-        this.log(`*** ${cap} - Added`);
-      } catch (error) {
-        this.error(error);
-      }
-    }
-    this.log(`****** Sensor capability initialization complete ******`);
-    this.setAvailable().catch(this.error);
   }
 
   private calculateValues(harvi: Harvi) {
@@ -246,13 +177,13 @@ class HarviDevice extends Device {
   }
 
   private setCapabilityValues() {
-    this.setCapabilityValue('measure_power_ct1', this._ectp1 ? this._ectp1 : 0).catch(this.error);
-    this.setCapabilityValue('measure_power_ct2', this._ectp2 ? this._ectp2 : 0).catch(this.error);
-    this.setCapabilityValue('measure_power_ct3', this._ectp3 ? this._ectp3 : 0).catch(this.error);
-    this.setCapabilityValue('ct1_type', this._ectt1).catch(this.error);
-    this.setCapabilityValue('ct2_type', this._ectt2).catch(this.error);
-    this.setCapabilityValue('ct3_type', this._ectt3).catch(this.error);
-    this.setCapabilityValue('measure_power', this._power ? this._power : 0).catch(this.error);
+    this.updateCapability('measure_power_ct1', this._ectp1 ? this._ectp1 : 0).catch(this.error);
+    this.updateCapability('measure_power_ct2', this._ectp2 ? this._ectp2 : 0).catch(this.error);
+    this.updateCapability('measure_power_ct3', this._ectp3 ? this._ectp3 : 0).catch(this.error);
+    this.updateCapability('ct1_type', this._ectt1).catch(this.error);
+    this.updateCapability('ct2_type', this._ectt2).catch(this.error);
+    this.updateCapability('ct3_type', this._ectt3).catch(this.error);
+    this.updateCapability('measure_power', this._power ? this._power : 0).catch(this.error);
 
     const maxGap = (this.homey.app as unknown as MyEnergiApp).maxEnergyGapSeconds;
     const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, this.getCapabilityValue('meter_power'), maxGap);
@@ -264,17 +195,17 @@ class HarviDevice extends Device {
       const { imported, exported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, maxGap);
       const currentImported = this.getCapabilityValue('meter_power.imported') || 0;
       const currentExported = this.getCapabilityValue('meter_power.exported') || 0;
-      this.setCapabilityValue('meter_power.imported', currentImported + imported).catch(this.error);
-      this.setCapabilityValue('meter_power.exported', currentExported + exported).catch(this.error);
+      this.updateCapability('meter_power.imported', currentImported + imported).catch(this.error);
+      this.updateCapability('meter_power.exported', currentExported + exported).catch(this.error);
     }
 
     this._lastPowerMeasurement = this._power;
     this._lastEnergyCalculation = new Date();
 
-    this.setCapabilityValue('meter_power', meter_power).catch(this.error);
+    this.updateCapability('meter_power', meter_power).catch(this.error);
   }
 
-  private dataUpdated(data: HarviData[]) {
+  protected dataUpdated(data: HarviData[]) {
     if (process.env.DEBUG === '1') this.log('Received data from driver.');
     if (data) {
       data.forEach(harvi => {
@@ -352,28 +283,6 @@ class HarviDevice extends Device {
       this._settings.siteName = newSettings.siteName;
       await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
     }
-  }
-
-  /**
-   * onRenamed is called when the user updates the device's name.
-   * This method can be used this to synchronise the name to the device.
-   * @param {string} name The new name
-   */
-  public async onRenamed(name: string) {
-    const result = await this.myenergiClient?.setAppKey(`H${this.deviceId}`, name).catch(this.error) as KeyValue[];
-    if (result && result.length && result[0].val === name)
-      this.log(`HarviDevice was renamed to ${name}`);
-    else
-      this.error(`Failed to rename HarviDevice to ${name} at myenergi`);
-  }
-
-  /**
-   * onDeleted is called when the user deleted the device.
-   */
-  public async onDeleted() {
-    if (this._dataCallback)
-      (this.driver as HarviDriver).removeDataUpdateCallback(this._dataCallback);
-    this.log('HarviDevice has been deleted');
   }
 
 }
