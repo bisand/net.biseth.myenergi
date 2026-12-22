@@ -35,7 +35,14 @@ class HarviDevice extends Device {
 
   public deviceId!: string;
   public myenergiClientId!: string;
-  public myenergiClient!: MyEnergi;
+
+  /**
+   * The myenergi API client of this device's hub. Looked up on every use, since
+   * the app replaces its clients when the hub credentials change.
+   */
+  public get myenergiClient(): MyEnergi | undefined {
+    return (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
+  }
 
   private isSolarRole(): boolean {
     return this._settings.energyRole === 'solarpanel';
@@ -91,8 +98,7 @@ class HarviDevice extends Device {
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
     try {
-      this.myenergiClient = (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
-      const harvi = await this.myenergiClient.getStatusHarvi(this.deviceId);
+      const harvi = await this.myenergiClient?.getStatusHarvi(this.deviceId);
       if (harvi) {
         this.calculateValues(harvi);
       }
@@ -102,7 +108,7 @@ class HarviDevice extends Device {
 
     if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.harviSerial)) {
       try {
-        const { siteNameResult, harviNameResult } = await (this.driver as HarviDriver).getDeviceAndSiteName(this.myenergiClient, this.deviceId);
+        const { siteNameResult, harviNameResult } = await (this.driver as HarviDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
         const hubSerial = Object.keys(siteNameResult)[0];
         const siteName = Object.values(siteNameResult)[0][0].val;
         const harviSerial = harviNameResult[0]?.key;
@@ -373,7 +379,7 @@ class HarviDevice extends Device {
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
     }
   }
 
@@ -383,7 +389,7 @@ class HarviDevice extends Device {
    * @param {string} name The new name
    */
   public async onRenamed(name: string) {
-    const result = await this.myenergiClient.setAppKey(`H${this.deviceId}`, name).catch(this.error) as KeyValue[];
+    const result = await this.myenergiClient?.setAppKey(`H${this.deviceId}`, name).catch(this.error) as KeyValue[];
     if (result && result.length && result[0].val === name)
       this.log(`HarviDevice was renamed to ${name}`);
     else

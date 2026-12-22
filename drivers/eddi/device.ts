@@ -48,7 +48,14 @@ export class EddiDevice extends Device {
 
   public deviceId!: string;
   public myenergiClientId!: string;
-  public myenergiClient!: MyEnergi;
+
+  /**
+   * The myenergi API client of this device's hub. Looked up on every use, since
+   * the app replaces its clients when the hub credentials change.
+   */
+  public get myenergiClient(): MyEnergi | undefined {
+    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
+  }
 
   /**
    * onInit is called when the device is initialized.
@@ -67,8 +74,7 @@ export class EddiDevice extends Device {
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
     try {
-      this.myenergiClient = (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
-      const eddi: Eddi | null = await this.myenergiClient.getStatusEddi(this.deviceId);
+      const eddi = await this.myenergiClient?.getStatusEddi(this.deviceId);
       if (eddi) {
         this.calculateValues(eddi, true); // P=U*I -> I=P/U
         this._lastHeaterStatus = this._heaterStatus;
@@ -79,7 +85,7 @@ export class EddiDevice extends Device {
 
     if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.eddiSerial)) {
       try {
-        const { siteNameResult, eddiNameResult: eddiNameResult } = await (this.driver as EddiDriver).getDeviceAndSiteName(this.myenergiClient, this.deviceId);
+        const { siteNameResult, eddiNameResult: eddiNameResult } = await (this.driver as EddiDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
         const hubSerial = Object.keys(siteNameResult)[0];
         const siteName = Object.values(siteNameResult)[0][0].val;
         const eddiSerial = eddiNameResult[0]?.key;
@@ -425,7 +431,7 @@ export class EddiDevice extends Device {
 
   private async setEddiMode(isOn: boolean) {
     try {
-      const result = await this.myenergiClient.setEddiMode(this.deviceId, isOn ? EddiMode.On : EddiMode.Off);
+      const result = await this.myenergiClient?.setEddiMode(this.deviceId, isOn ? EddiMode.On : EddiMode.Off);
       if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
@@ -561,7 +567,7 @@ export class EddiDevice extends Device {
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
     }
 
     // Reset energy offset settings after one second to prevent potential conflicts.
@@ -576,7 +582,7 @@ export class EddiDevice extends Device {
    * @param {string} name The new name
    */
   public async onRenamed(name: string) {
-    const result = await this.myenergiClient.setAppKey(`E${this.deviceId}`, name).catch(this.error) as KeyValue[];
+    const result = await this.myenergiClient?.setAppKey(`E${this.deviceId}`, name).catch(this.error) as KeyValue[];
     if (result && result.length && result[0].val === name)
       this.log(`EddiDevice was renamed to ${name}`);
     else

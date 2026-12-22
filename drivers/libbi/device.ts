@@ -62,7 +62,14 @@ export class LibbiDevice extends Device {
 
   public deviceId!: string;
   public myenergiClientId!: string;
-  public myenergiClient!: MyEnergi;
+
+  /**
+   * The myenergi API client of this device's hub. Looked up on every use, since
+   * the app replaces its clients when the hub credentials change.
+   */
+  public get myenergiClient(): MyEnergi | undefined {
+    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
+  }
 
   /**
    * onInit is called when the device is initialized.
@@ -91,7 +98,6 @@ export class LibbiDevice extends Device {
     (this.driver as LibbiDriver).registerDataUpdateCallback(this._dataCallback);
 
     try {
-      this.myenergiClient = (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
       const libbi = await this.myenergiClient?.getStatusLibbi(this.deviceId).catch(this.error);
       if (libbi) {
         this.calculateValues(libbi);

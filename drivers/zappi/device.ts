@@ -24,6 +24,7 @@ const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign
 export class ZappiDevice extends Device {
 
   private _accountDeviceId = '';
+  private _accountDeviceIdClient?: MyEnergiAccount;
 
   private _dataCallback?: DataCallbackFunction;
   private _chargeMode: ZappiChargeMode = ZappiChargeMode.Fast;
@@ -108,7 +109,14 @@ export class ZappiDevice extends Device {
 
   public deviceId!: string;
   public myenergiClientId!: string;
-  public myenergiClient!: MyEnergi;
+
+  /**
+   * The myenergi API client of this device's hub. Looked up on every use, since
+   * the app replaces its clients when the hub credentials change.
+   */
+  public get myenergiClient(): MyEnergi | undefined {
+    return (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
+  }
 
     /**
    * Athom added an EV Charger class – migrate existing Zappi devices to the new class.
@@ -153,7 +161,6 @@ export class ZappiDevice extends Device {
 
     try {
       // Collect data.
-      this.myenergiClient = (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
       const zappi = await this.myenergiClient?.getStatusZappi(this.deviceId).catch(this.error);
       if (zappi) {
         this.calculateValues(zappi, true); // P=U*I -> I=P/U
@@ -167,7 +174,7 @@ export class ZappiDevice extends Device {
 
     if (this._settings && (!this._settings.siteName || !this._settings.hubSerial || !this._settings.zappiSerial)) {
       try {
-        const { siteNameResult, zappiNameResult } = await (this.driver as ZappiDriver).getDeviceAndSiteName(this.myenergiClient, this.deviceId);
+        const { siteNameResult, zappiNameResult } = await (this.driver as ZappiDriver).getDeviceAndSiteName(this.myenergiClient as MyEnergi, this.deviceId);
         const hubSerial = Object.keys(siteNameResult)[0];
         const siteName = Object.values(siteNameResult)[0][0].val;
         const zappiSerial = zappiNameResult[0]?.key;
@@ -714,11 +721,13 @@ export class ZappiDevice extends Device {
    * serial number.
    */
   private async getAccountDeviceId(): Promise<string> {
-    if (!this._accountDeviceId) {
-      const device = await this.accountClient.getDevice(`${this.deviceId}`);
+    const accountClient = this.accountClient;
+    if (!this._accountDeviceId || this._accountDeviceIdClient !== accountClient) {
+      const device = await accountClient.getDevice(`${this.deviceId}`);
       if (!device)
         throw new Error('This Zappi was not found on your myenergi account.');
       this._accountDeviceId = device.id;
+      this._accountDeviceIdClient = accountClient;
     }
     return this._accountDeviceId;
   }
@@ -1141,7 +1150,7 @@ export class ZappiDevice extends Device {
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
     }
   }
 
@@ -1151,7 +1160,7 @@ export class ZappiDevice extends Device {
    * @param {string} name The new name
    */
   public async onRenamed(name: string): Promise<void> {
-    const result = await this.myenergiClient.setAppKey(`Z${this.deviceId}`, name).catch(this.error) as KeyValue[];
+    const result = await this.myenergiClient?.setAppKey(`Z${this.deviceId}`, name).catch(this.error) as KeyValue[];
     if (result && result.length && result[0].val === name)
       this.log(`ZappiDevice was renamed to ${name}`);
     else
