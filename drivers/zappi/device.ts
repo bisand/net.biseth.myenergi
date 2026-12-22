@@ -645,20 +645,34 @@ export class ZappiDevice extends Device {
   }
 
   /**
+   * Send a charge mode to the Zappi. The device only remembers the mode once
+   * myenergi has accepted it.
+   * @param chargeMode @type ZappiChargeMode
+   */
+  private async sendChargeMode(chargeMode: ZappiChargeMode): Promise<void> {
+    const result = await this.myenergiClient?.setZappiChargeMode(this.deviceId, chargeMode);
+    if (!isCommandSuccessful(result)) {
+      throw new Error(JSON.stringify(result));
+    }
+    this._chargeMode = chargeMode;
+    if (chargeMode !== ZappiChargeMode.Off) {
+      this._lastOnState = chargeMode;
+    }
+  }
+
+  /**
    * Turn Zappi on or off. On is last charge mode.
    * @param isOn true if charger is on
    */
   public async setChargerState(isOn: boolean): Promise<void> {
     try {
-      const result = await this.myenergiClient?.setZappiChargeMode(this.deviceId, isOn ? this._lastOnState : ZappiChargeMode.Off);
-      if (!isCommandSuccessful(result)) {
-        throw new Error(result);
-      }
-      this.triggerChargingFlow(isOn);
-      this.log(`Zappi was switched ${isOn ? 'on' : 'off'}`);
+      await this.sendChargeMode(isOn ? this._lastOnState : ZappiChargeMode.Off);
     } catch (error) {
       this.error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed:\n${error}`);
+      throw new Error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
     }
+    this.triggerChargingFlow(isOn);
+    this.log(`Zappi was switched ${isOn ? 'on' : 'off'}`);
   }
 
   /**
@@ -773,8 +787,10 @@ export class ZappiDevice extends Device {
       }
       this.setCapabilityValue('minimum_green_level', value).catch(this.error);
       this.setCapabilityValue('set_minimum_green_level', value).catch(this.error);
+      this._minimumGreenLevel = value;
     } catch (error) {
-      this.error(`Setting minimum greenn level to ${value} failed:\n${error}`);
+      this.error(`Setting minimum green level to ${value} failed:\n${error}`);
+      throw new Error('Setting the minimum green level failed.', { cause: error });
     }
   }
 
@@ -840,21 +856,17 @@ export class ZappiDevice extends Device {
    */
   public async setChargeMode(chargeMode: ZappiChargeMode): Promise<void> {
     try {
-      this.setCapabilityValue('onoff', chargeMode !== ZappiChargeMode.Off).catch(this.error);
-      this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
-      this.setCapabilityValue('charge_mode_selector', `${chargeMode}`).catch(this.error);
-      this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
-
-      const result = await this.myenergiClient?.setZappiChargeMode(this.deviceId, chargeMode);
-      if (!isCommandSuccessful(result)) {
-        throw new Error(result);
-      }
-
-      this.triggerChargeModeFlow(chargeMode);
-      this.log(`Zappi changed charge mode ${this.getChargeModeText(chargeMode)}`);
+      await this.sendChargeMode(chargeMode);
     } catch (error) {
       this.error(`Switching the Zappi charge mode ${this.getChargeModeText(chargeMode)} failed:\n${error}`);
+      throw new Error('Setting the charge mode failed.', { cause: error });
     }
+    this.setCapabilityValue('onoff', chargeMode !== ZappiChargeMode.Off).catch(this.error);
+    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
+    this.setCapabilityValue('charge_mode_selector', `${chargeMode}`).catch(this.error);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
+    this.triggerChargeModeFlow(chargeMode);
+    this.log(`Zappi changed charge mode ${this.getChargeModeText(chargeMode)}`);
   }
 
   /**
@@ -865,19 +877,21 @@ export class ZappiDevice extends Device {
    */
   public async setBoostMode(boostMode: ZappiBoostMode, kWh?: number, completeTime?: string): Promise<void> {
     try {
-      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.error);
-      this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.error);
-      this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.error);
-
       const result = await this.myenergiClient?.setZappiBoostMode(this.deviceId, boostMode, kWh, completeTime);
       if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
 
+      this._boostMode = boostMode;
+      this._lastBoostState = boostMode;
+      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.error);
+      this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.error);
+      this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.error);
       this.triggerBoostModeFlow(boostMode);
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
     } catch (error) {
       this.error(`Switching the Zappi boost mode ${(this.getBoostModeText(boostMode))} failed:\n${error}`);
+      throw new Error('Setting the boost mode failed.', { cause: error });
     }
   }
 
@@ -892,19 +906,18 @@ export class ZappiDevice extends Device {
     // normalize before comparing with the numeric ZappiChargeMode values.
     // Comparing the raw string made Off ('4' !== 4) behave as "on", which
     // re-sent the last active mode instead of stopping the charger.
-    this._chargeMode = Number(value) as ZappiChargeMode;
-    if (this._chargeMode !== ZappiChargeMode.Off) {
-      this._lastOnState = this._chargeMode;
-    }
+    const chargeMode = Number(value) as ZappiChargeMode;
+    const isOn = chargeMode !== ZappiChargeMode.Off;
     try {
-      await this.setChargerState(this._chargeMode !== ZappiChargeMode.Off);
-      this.setCapabilityValue('onoff', this._chargeMode !== ZappiChargeMode.Off).catch(this.error);
-      this.setCapabilityValue('charge_mode', `${this._chargeMode}`).catch(this.error);
-      this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(this._chargeMode as ZappiChargeMode)}`).catch(this.error);
-
+      await this.sendChargeMode(chargeMode);
     } catch (error) {
-      this.error(error);
+      this.error(`Switching the Zappi charge mode ${value} failed:\n${error}`);
+      throw new Error('Setting the charge mode failed.', { cause: error });
     }
+    this.triggerChargingFlow(isOn);
+    this.setCapabilityValue('onoff', isOn).catch(this.error);
+    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
   }
 
   /**
@@ -914,14 +927,10 @@ export class ZappiDevice extends Device {
    */
   private async onCapabilityOnoff(value: boolean, opts: unknown): Promise<void> {
     this.log(`onoff: ${value} - ${opts}`);
-    try {
-      await this.setChargerState(value);
-      this.setCapabilityValue('charge_mode', value ? `${this._chargeMode}` : `${ZappiChargeMode.Off}`).catch(this.error);
-      this.setCapabilityValue('charge_mode_txt', value ? `${this.getChargeModeText(this._chargeMode)}` : `${ZappiChargeModeText.Off}`).catch(this.error);
-      this.setCapabilityValue('charge_mode_selector', value ? `${this._chargeMode}` : `${ZappiChargeMode.Off}`).catch(this.error);
-    } catch (error) {
-      this.error(error);
-    }
+    await this.setChargerState(value);
+    this.setCapabilityValue('charge_mode', `${this._chargeMode}`).catch(this.error);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.error);
+    this.setCapabilityValue('charge_mode_selector', `${this._chargeMode}`).catch(this.error);
   }
 
   /**
@@ -931,7 +940,7 @@ export class ZappiDevice extends Device {
    */
   private async onCapabilityGreenLevel(value: number, opts: unknown): Promise<void> {
     this.log(`Minimum Green Level: ${value} - ${opts}`);
-    await this.setMinimumGreenLevel(value).catch(this.error);
+    await this.setMinimumGreenLevel(value);
   }
 
   /**

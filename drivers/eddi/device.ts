@@ -427,12 +427,12 @@ export class EddiDevice extends Device {
     try {
       const result = await this.myenergiClient.setEddiMode(this.deviceId, isOn ? EddiMode.On : EddiMode.Off);
       if (!isCommandSuccessful(result)) {
-        throw new Error(result);
+        throw new Error(JSON.stringify(result));
       }
       this.log(`Eddi was switched ${isOn ? 'on' : 'off'}`);
     } catch (error) {
-      this.error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed!`)
-      this.error(error);
+      this.error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed:\n${error}`);
+      throw new Error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
     }
   }
 
@@ -480,7 +480,7 @@ export class EddiDevice extends Device {
    */
   public async onCapabilityOnoff(value: boolean, opts: unknown) {
     this.log(`onoff: ${value} - ${opts}`);
-    await this.setEddiMode(value).catch(this.error);
+    await this.setEddiMode(value);
     this.setCapabilityValue('onoff', value).catch(this.error);
     this.setCapabilityValue('heater_status', value ? `${this._lastHeaterStatus}` : `${EddiHeaterStatus.Stopped}`).catch(this.error);
   }

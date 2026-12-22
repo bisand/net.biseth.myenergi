@@ -1,6 +1,6 @@
 import { Driver, FlowCardTriggerDevice } from 'homey';
 import { Device } from 'homey/lib/FlowCardTriggerDevice';
-import { MyEnergi, ZappiChargeMode, ZappiStatus } from 'myenergi-api';
+import { MyEnergi, ZappiStatus } from 'myenergi-api';
 import { AppKeyValues } from 'myenergi-api/dist/src/models/AppKeyValues';
 import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
@@ -165,11 +165,7 @@ export class ZappiDriver extends Driver {
         return;
       }
       dev.log(`Start Charging: ${args} - ${state}`);
-      try {
-        await dev.setChargerState(true);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargerState(true);
     });
 
     const stopChargingAction = this.homey.flow.getActionCard('stop_charging');
@@ -180,11 +176,7 @@ export class ZappiDriver extends Driver {
         return;
       }
       dev.log(`Stop Charging: ${args} - ${state}`);
-      try {
-        await dev.setChargerState(false);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargerState(false);
     });
 
     const setChargeModeAction = this.homey.flow.getActionCard('set_charge_mode');
@@ -196,15 +188,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Charge Mode: ${args.charge_mode_txt}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.chargeMode = dev.getChargeMode(args.charge_mode_txt);
-        if (dev.chargeMode !== ZappiChargeMode.Off) {
-          dev.lastOnState = dev.chargeMode;
-        }
-        await dev.setChargeMode(dev.chargeMode);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargeMode(dev.getChargeMode(args.charge_mode_txt));
     });
 
     const selectChargeModeAction = this.homey.flow.getActionCard('select_charge_mode');
@@ -216,15 +200,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Charge Mode: ${args.charge_mode_selector}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.chargeMode = dev.getChargeMode(args.charge_mode_selector);
-        if (dev.chargeMode !== ZappiChargeMode.Off) {
-          dev.lastOnState = dev.chargeMode;
-        }
-        await dev.setChargeMode(dev.chargeMode);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargeMode(dev.getChargeMode(args.charge_mode_selector));
     });
 
     const setBoostModeAction = this.homey.flow.getActionCard('set_boost_mode');
@@ -239,13 +215,7 @@ export class ZappiDriver extends Driver {
       const completeTime = dev.getValidBoostTime(args.boost_mode_complete_time ? args.boost_mode_complete_time : '0000');
       dev.log(`Complete time: ${completeTime}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.boostMode = dev.getBoostMode(args.boost_mode_txt);
-        dev.lastBoostState = dev.boostMode;
-        await dev.setBoostMode(dev.boostMode, kwh, completeTime);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setBoostMode(dev.getBoostMode(args.boost_mode_txt), kwh, completeTime);
     });
 
     const setPhaseSettingAction = this.homey.flow.getActionCard('set_phase_setting');
@@ -269,12 +239,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Minimum Green Level: ${args.minimum_green_level}`);
       dev.log(`State: ${state}`);
-      dev.minimumGreenLevel = args.minimum_green_level;
-      try {
-        await dev.setMinimumGreenLevel(dev.minimumGreenLevel);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setMinimumGreenLevel(args.minimum_green_level);
     });
 
     const setSingleChargeAction = this.homey.flow.getActionCard('set_single_charge');
