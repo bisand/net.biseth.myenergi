@@ -6,8 +6,10 @@
     <!-- The '/homey.js' script must be included in your settings view to work -->
     <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
     <style>
-        /* Every colour is set here, so that light and dark both cover the whole
-           page. "html body" outranks the Homey stylesheet. */
+        /*
+         * The Homey app adds its own stylesheet, which restyles bare buttons,
+         * inputs and labels. #app and !important make this page win over it.
+         */
         :root {
             color-scheme: light;
             --bg: #f3f4f6;
@@ -36,255 +38,286 @@
 
         html,
         html body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.45;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: var(--bg) !important;
+            color: var(--text) !important;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+            line-height: 1.45 !important;
         }
 
-        html body * {
-            box-sizing: border-box;
+        #app * {
+            box-sizing: border-box !important;
         }
 
-        html body main {
-            padding: 16px;
+        main#app {
+            padding: 16px !important;
         }
 
-        html body a {
-            color: var(--accent);
+        #app a {
+            color: var(--accent) !important;
         }
 
-        html body .caption {
-            margin: 18px 4px 6px;
-            color: var(--muted);
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
+        #app .caption {
+            margin: 18px 4px 6px !important;
+            color: var(--muted) !important;
+            font-size: 12px !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.06em !important;
+            text-transform: uppercase !important;
         }
 
-        html body .card {
-            margin-bottom: 10px;
-            padding: 14px;
-            border: 1px solid transparent;
-            border-radius: 14px;
-            background: var(--card);
+        #app .card {
+            margin-bottom: 10px !important;
+            padding: 14px !important;
+            border: 1px solid transparent !important;
+            border-radius: 14px !important;
+            background: var(--card) !important;
         }
 
-        html body .card.has-error {
-            border-color: var(--danger);
+        #app .card.has-error {
+            border-color: var(--danger) !important;
         }
 
-        .row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
+        #app .row {
+            display: flex !important;
+            align-items: center !important;
+            gap: 12px !important;
         }
 
-        .grow {
-            flex: 1;
-            min-width: 0;
-            overflow-wrap: anywhere;
+        #app .grow {
+            flex: 1 !important;
+            min-width: 0 !important;
+            overflow-wrap: anywhere !important;
         }
 
-        html body .hint {
-            margin: 6px 0 0;
-            color: var(--muted);
-            font-size: 13px;
+        #app .hint {
+            margin: 6px 0 0 !important;
+            color: var(--muted) !important;
+            font-size: 13px !important;
         }
 
-        html body .avatar {
-            display: flex;
-            flex: none;
-            align-items: center;
-            justify-content: center;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: var(--soft);
-            color: var(--accent);
-            font-weight: 700;
-            text-transform: uppercase;
+        #app .avatar {
+            display: flex !important;
+            flex: none !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 36px !important;
+            height: 36px !important;
+            border-radius: 50% !important;
+            background: var(--soft) !important;
+            color: var(--accent) !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
         }
 
-        html body button {
-            margin: 0;
-            border: 0;
-            background: transparent;
-            box-shadow: none;
-            color: var(--text);
-            font: inherit;
-            cursor: pointer;
+        #app button {
+            margin: 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: var(--text) !important;
+            font: inherit !important;
+            cursor: pointer !important;
         }
 
-        html body button:disabled {
-            opacity: 0.5;
+        #app button:disabled {
+            opacity: 0.5 !important;
         }
 
-        html body .link {
-            width: auto;
-            padding: 4px 0;
-            color: var(--accent);
-            font-size: 13px;
-            font-weight: 600;
+        /* Homey styles bare buttons, inputs and labels. Undo that first. */
+        #app button,
+        #app input {
+            height: auto !important;
+            min-height: 0 !important;
+            max-width: 100% !important;
+            line-height: 1.45 !important;
+            letter-spacing: normal !important;
+            text-transform: none !important;
+            text-shadow: none !important;
+            -webkit-appearance: none !important;
+            appearance: none !important;
         }
 
-        html body .link.danger {
-            color: var(--danger);
+        #app button {
+            width: auto !important;
+            border-radius: 0 !important;
         }
 
-        html body .primary,
-        html body .ghost {
-            display: block;
-            width: 100%;
-            padding: 12px;
-            border-radius: 12px;
-            font-weight: 600;
+        #app label {
+            padding: 0 !important;
+            letter-spacing: normal !important;
+            text-transform: none !important;
         }
 
-        html body .primary {
-            background: #2bcc64;
-            color: #062b14;
+        #app input {
+            box-shadow: none !important;
         }
 
-        html body .ghost {
-            border: 1px dashed var(--line);
-            color: var(--accent);
+
+        #app .link {
+            width: auto !important;
+            padding: 4px 0 !important;
+            color: var(--accent) !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
         }
 
-        html body label {
-            display: block;
-            margin: 10px 0 4px;
-            color: var(--muted);
-            font-size: 13px;
+        #app .link.danger {
+            color: var(--danger) !important;
         }
 
-        html body input {
-            width: 100%;
-            margin: 0;
-            padding: 9px 12px;
-            border: 1px solid var(--line);
-            border-radius: 10px;
-            background: var(--card);
-            color: var(--text);
-            font: inherit;
+        #app .primary,
+        #app .ghost {
+            display: block !important;
+            width: 100% !important;
+            padding: 12px !important;
+            border-radius: 12px !important;
+            font-weight: 600 !important;
         }
 
-        html body .hub-head {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            width: 100%;
-            padding: 0;
-            text-align: start;
+        #app .primary {
+            background: #2bcc64 !important;
+            color: #062b14 !important;
         }
 
-        .hub-title {
-            display: block;
-            font-weight: 600;
+        #app .ghost {
+            border: 1px dashed var(--line) !important;
+            color: var(--accent) !important;
         }
 
-        .hub-sub {
-            display: block;
-            color: var(--muted);
-            font-size: 13px;
+        #app label {
+            display: block !important;
+            margin: 10px 0 4px !important;
+            color: var(--muted) !important;
+            font-size: 13px !important;
         }
 
-        .dot {
-            display: none;
-            flex: none;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: var(--danger);
+        #app input {
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 9px 12px !important;
+            border: 1px solid var(--line) !important;
+            border-radius: 10px !important;
+            background: var(--card) !important;
+            color: var(--text) !important;
+            font: inherit !important;
         }
 
-        .has-error .dot {
-            display: block;
+        #app .hub-head {
+            display: flex !important;
+            align-items: center !important;
+            gap: 12px !important;
+            width: 100% !important;
+            padding: 0 !important;
+            text-align: start !important;
         }
 
-        .chevron {
-            color: var(--muted);
+        #app .hub-title {
+            display: block !important;
+            font-weight: 600 !important;
         }
 
-        .hub-body {
-            margin-top: 12px;
-            padding-top: 2px;
-            border-top: 1px solid var(--line);
+        #app .hub-sub {
+            display: block !important;
+            color: var(--muted) !important;
+            font-size: 13px !important;
         }
 
-        html body .secret {
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        #app .dot {
+            display: none !important;
+            flex: none !important;
+            width: 10px !important;
+            height: 10px !important;
+            border-radius: 50% !important;
+            background: var(--danger) !important;
         }
 
-        .hub-foot {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 8px;
-            margin-top: 12px;
-            padding-top: 8px;
-            border-top: 1px solid var(--line);
+        #app .has-error .dot {
+            display: block !important;
         }
 
-        .hub-foot details {
-            flex: 1;
-            min-width: 160px;
+        #app .chevron {
+            color: var(--muted) !important;
         }
 
-        summary {
-            padding: 4px 0;
-            cursor: pointer;
+        #app .hub-body {
+            margin-top: 12px !important;
+            padding-top: 2px !important;
+            border-top: 1px solid var(--line) !important;
         }
 
-        html body .hub-foot summary {
-            color: var(--accent);
-            font-size: 13px;
-            font-weight: 600;
+        #app .secret {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
         }
 
-        html body .advanced {
-            margin: 14px 4px;
+        #app .hub-foot {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+            justify-content: space-between !important;
+            gap: 8px !important;
+            margin-top: 12px !important;
+            padding-top: 8px !important;
+            border-top: 1px solid var(--line) !important;
         }
 
-        html body .advanced summary {
-            color: var(--muted);
-            font-size: 13px;
+        #app .hub-foot details {
+            flex: 1 !important;
+            min-width: 160px !important;
         }
 
-        .notice {
-            display: none;
-            margin: 10px 0;
-            padding: 8px 10px;
-            border-radius: 10px;
-            color: #fff;
-            font-size: 13px;
-            white-space: pre-line;
+        #app summary {
+            padding: 4px 0 !important;
+            cursor: pointer !important;
         }
 
-        html body .notice.ok {
-            display: block;
-            background: #2e8b00;
+        #app .hub-foot summary {
+            color: var(--accent) !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
         }
 
-        html body .notice.error {
-            display: block;
-            background: #d81c1d;
+        #app .advanced {
+            margin: 14px 4px !important;
         }
 
-        html body .notice.warning {
-            display: block;
-            background: #b36b00;
+        #app .advanced summary {
+            color: var(--muted) !important;
+            font-size: 13px !important;
+        }
+
+        #app .notice {
+            display: none !important;
+            margin: 10px 0 !important;
+            padding: 8px 10px !important;
+            border-radius: 10px !important;
+            color: #fff !important;
+            font-size: 13px !important;
+            white-space: pre-line !important;
+        }
+
+        #app .notice.ok {
+            display: block !important;
+            background: #2e8b00 !important;
+        }
+
+        #app .notice.error {
+            display: block !important;
+            background: #d81c1d !important;
+        }
+
+        #app .notice.warning {
+            display: block !important;
+            background: #b36b00 !important;
         }
     </style>
 </head>
 
 <body>
-    <main>
+    <main id="app">
         <form onsubmit="return false;">
             <div class="caption" id="signInLegend">Sign in with your myenergi account</div>
             <div class="card">
