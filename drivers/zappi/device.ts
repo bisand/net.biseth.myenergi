@@ -16,6 +16,9 @@ import { ZappiStatusText } from './ZappiStatusText';
 // Single charges set from Homey carry this name, so they can be replaced
 // and removed without touching the ones made in the myenergi app.
 const SINGLE_CHARGE_NAME = 'Homey';
+// myenergi can report the old value for a short while after a command, which
+// must not be taken for a change back.
+const COMMAND_SETTLE_MS = 30 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
 export class ZappiDevice extends Device {
@@ -37,9 +40,12 @@ export class ZappiDevice extends Device {
   public set lastOnState(value: ZappiChargeMode) {
     this._lastOnState = value;
   }
-  private _lastChargingStarted = false;
-  private _lastChargeMode: ZappiChargeMode = ZappiChargeMode.Fast;
-  private _lastBoostMode: ZappiBoostMode = ZappiBoostMode.Stop;
+  // What the flow triggers last reported. Null until it is known.
+  private _lastCharging: boolean | null = null;
+  private _lastChargeMode: ZappiChargeMode | null = null;
+  private _lastBoostMode: ZappiBoostMode | null = null;
+  private _chargeModeCommandedAt = 0;
+  private _boostModeCommandedAt = 0;
   private _chargerStatus: ZappiStatus = ZappiStatus.EvDisconnected;
   public get chargerStatus(): ZappiStatus {
     return this._chargerStatus;
@@ -153,7 +159,6 @@ export class ZappiDevice extends Device {
         this.calculateValues(zappi, true); // P=U*I -> I=P/U
         if (this._chargeMode !== ZappiChargeMode.Off) {
           this._lastOnState = this._chargeMode;
-          this._lastChargingStarted = true;
         }
       }
     } catch (error) {
@@ -462,72 +467,71 @@ export class ZappiDevice extends Device {
       this.triggerChargerStatusFlow(chargerStatusText);
     }
     this._lastChargerStatusText = chargerStatusText;
+
+    this.detectChanges(chargerStatusText, initializing);
   }
 
   /**
-   * Trigger charging flows.
-   * @param chargingStarted true if charging has started
-   * @returns void
+   * Run the flow triggers for changes seen in the data from myenergi, also the
+   * ones made outside Homey: in the myenergi app, on the charger, by a
+   * schedule or by the car.
    */
-  private async triggerChargingFlow(chargingStarted: boolean): Promise<void> {
-    const tokens = {}; //TODO Add tokens
-    const state = {};
-    if (chargingStarted === this._lastChargingStarted) {
-      return;
-    }
-    this._lastChargingStarted = chargingStarted;
+  private detectChanges(statusText: ZappiStatusText, initializing: boolean): void {
+    const now = Date.now();
+    if (now - this._chargeModeCommandedAt >= COMMAND_SETTLE_MS)
+      this.updateChargeMode(this._chargeMode, !initializing && this._lastChargeMode !== null);
+    if (now - this._boostModeCommandedAt >= COMMAND_SETTLE_MS)
+      this.updateBoostMode(this._boostMode, !initializing && this._lastBoostMode !== null);
+    // Same definition of charging as the "car is charging" condition.
+    const charging = statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting;
+    this.updateCharging(charging, !initializing && this._lastCharging !== null);
+  }
 
+  /**
+   * Remember whether the car is charging and trigger the started or stopped
+   * flow when that changes.
+   */
+  private updateCharging(charging: boolean, trigger: boolean): void {
+    if (charging === this._lastCharging)
+      return;
+    this._lastCharging = charging;
+    if (!trigger)
+      return;
     this.driver.ready().then(() => {
-      if (chargingStarted) {
-        (this.driver as ZappiDriver).triggerChargingStartedFlow(this, tokens, state);
+      if (charging) {
+        (this.driver as ZappiDriver).triggerChargingStartedFlow(this, {}, {});
       } else {
-        (this.driver as ZappiDriver).triggerChargingStoppedFlow(this, tokens, state);
+        (this.driver as ZappiDriver).triggerChargingStoppedFlow(this, {}, {});
       }
-    });
+    }).catch(this.error);
   }
 
   /**
-   * Trigger charging flows.
-   * @param chargingStarted true if charging has started
-   * @returns void
+   * Remember the charge mode and trigger the changed flow when it changes.
    */
-  private async triggerChargeModeFlow(chargeMode: ZappiChargeMode): Promise<void> {
-    const tokens = {}; //TODO Add tokens
-    const state = {};
-    if (chargeMode === this._lastChargeMode) {
+  private updateChargeMode(chargeMode: ZappiChargeMode, trigger: boolean): void {
+    if (chargeMode === this._lastChargeMode)
       return;
-    }
-    const isTurnedOn = this._lastChargeMode === ZappiChargeMode.Off;
     this._lastChargeMode = chargeMode;
-
+    if (!trigger)
+      return;
     this.driver.ready().then(() => {
-      (this.driver as ZappiDriver).triggerChargeModeFlow(this, tokens, state);
-      if (chargeMode === ZappiChargeMode.Off) {
-        (this.driver as ZappiDriver).triggerChargingStoppedFlow(this, tokens, state);
-      } else if (isTurnedOn) {
-        (this.driver as ZappiDriver).triggerChargingStartedFlow(this, tokens, state);
-      }
-    });
+      (this.driver as ZappiDriver).triggerChargeModeFlow(this, {}, {});
+    }).catch(this.error);
   }
 
   /**
-   * Trigger charging flows.
-   * @param chargingStarted true if charging has started
-   * @returns void
+   * Remember the boost mode and trigger the changed flow when it changes.
    */
-  private async triggerBoostModeFlow(boostMode: ZappiBoostMode): Promise<void> {
-    const tokens = {}; //TODO Add tokens
-    const state = {};
-    if (boostMode === this._lastBoostMode) {
+  private updateBoostMode(boostMode: ZappiBoostMode, trigger: boolean): void {
+    if (boostMode === this._lastBoostMode)
       return;
-    }
-    const isTurnedOn = this._lastChargeMode === ZappiChargeMode.Off;
-    this.log(`Zappi boost is on -> ${isTurnedOn}`)
     this._lastBoostMode = boostMode;
-
+    if (!trigger)
+      return;
     this.driver.ready().then(() => {
-      (this.driver as ZappiDriver).triggerBoostModeFlow(this, tokens, state);
-    });
+      (this.driver as ZappiDriver).triggerBoostModeFlow(this, {}, {});
+    }).catch(this.error);
   }
 
   /**
@@ -658,6 +662,8 @@ export class ZappiDevice extends Device {
     if (chargeMode !== ZappiChargeMode.Off) {
       this._lastOnState = chargeMode;
     }
+    this._chargeModeCommandedAt = Date.now();
+    this.updateChargeMode(chargeMode, true);
   }
 
   /**
@@ -671,7 +677,6 @@ export class ZappiDevice extends Device {
       this.error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed:\n${error}`);
       throw new Error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
     }
-    this.triggerChargingFlow(isOn);
     this.log(`Zappi was switched ${isOn ? 'on' : 'off'}`);
   }
 
@@ -865,7 +870,6 @@ export class ZappiDevice extends Device {
     this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
     this.setCapabilityValue('charge_mode_selector', `${chargeMode}`).catch(this.error);
     this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
-    this.triggerChargeModeFlow(chargeMode);
     this.log(`Zappi changed charge mode ${this.getChargeModeText(chargeMode)}`);
   }
 
@@ -887,7 +891,8 @@ export class ZappiDevice extends Device {
       this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.error);
       this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.error);
       this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.error);
-      this.triggerBoostModeFlow(boostMode);
+      this._boostModeCommandedAt = Date.now();
+      this.updateBoostMode(boostMode, true);
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
     } catch (error) {
       this.error(`Switching the Zappi boost mode ${(this.getBoostModeText(boostMode))} failed:\n${error}`);
@@ -914,7 +919,6 @@ export class ZappiDevice extends Device {
       this.error(`Switching the Zappi charge mode ${value} failed:\n${error}`);
       throw new Error('Setting the charge mode failed.', { cause: error });
     }
-    this.triggerChargingFlow(isOn);
     this.setCapabilityValue('onoff', isOn).catch(this.error);
     this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
     this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
