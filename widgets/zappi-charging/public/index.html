@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <style>
+        /* #zappi and !important keep the Homey stylesheet from restyling the page. */
+        #zappi {
+            color: var(--homey-text-color, #161a1d);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        #zappi .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        #zappi .muted {
+            color: var(--homey-text-color-light, #6b7280);
+            font-size: 12px;
+        }
+
+        #zappi .name {
+            font-weight: 700;
+        }
+
+        #zappi .power {
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.15;
+            white-space: nowrap;
+        }
+
+        #zappi .charging {
+            color: #2bcc64;
+        }
+
+        #zappi .session {
+            margin: 14px 0 6px;
+        }
+
+        #zappi .bar {
+            height: 8px;
+            margin-bottom: 6px;
+            overflow: hidden;
+            border-radius: 4px;
+            background: rgba(128, 128, 128, 0.25);
+        }
+
+        #zappi .bar i {
+            display: block;
+            height: 100%;
+            background: #2bcc64;
+        }
+
+        #zappi .modes {
+            display: flex;
+            gap: 6px;
+            margin-top: 14px;
+        }
+
+        #zappi button {
+            flex: 1 !important;
+            width: auto !important;
+            min-width: 0 !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 9px 0 !important;
+            border: 0 !important;
+            border-radius: 10px !important;
+            background: rgba(128, 128, 128, 0.18) !important;
+            box-shadow: none !important;
+            color: inherit !important;
+            font: inherit !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            text-transform: none !important;
+        }
+
+        #zappi button[aria-pressed="true"] {
+            background: #2bcc64 !important;
+            color: #062b14 !important;
+        }
+
+        #zappi button:disabled {
+            opacity: 0.5 !important;
+        }
+
+        #zappi .error {
+            margin-top: 8px;
+            color: #e5484d;
+            font-size: 12px;
+        }
+
+        #zappi [hidden] {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body class="homey-widget">
+    <div id="zappi">
+        <div id="content" hidden>
+            <div class="row">
+                <div>
+                    <div class="name" id="name"></div>
+                    <div id="status"></div>
+                </div>
+                <div><span class="power" id="power"></span> <span class="muted">kW</span></div>
+            </div>
+            <div class="row session">
+                <span class="muted" id="sessionLabel"></span>
+                <b id="energy"></b>
+            </div>
+            <div id="boost" hidden>
+                <div class="bar"><i id="progress"></i></div>
+                <div class="muted" id="boostText"></div>
+            </div>
+            <div class="modes">
+                <button type="button" data-mode="FAST" data-value="1"></button>
+                <button type="button" data-mode="ECO" data-value="2"></button>
+                <button type="button" data-mode="ECO_PLUS" data-value="3"></button>
+                <button type="button" data-mode="OFF" data-value="4"></button>
+            </div>
+        </div>
+        <div class="error" id="error" hidden></div>
+    </div>
+
+    <script type="text/javascript">
+        function onHomeyReady(Homey) {
+            // How often the values are read from the device. This does not
+            // cause any requests to myenergi.
+            const REFRESH_MS = 5000;
+            const $ = id => document.getElementById(id);
+            const t = (key, tokens) => Homey.__(`widget.${key}`, tokens);
+            const deviceId = Homey.getDeviceIds()[0];
+            const buttons = document.querySelectorAll('[data-mode]');
+            const number = value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+            let busy = false;
+            let height = 0;
+
+            function showError(text) {
+                $('error').textContent = text || '';
+                $('error').hidden = !text;
+                resize();
+            }
+
+            function resize() {
+                const needed = Math.ceil(document.body.scrollHeight);
+                if (height && needed !== height) {
+                    height = needed;
+                    Homey.setHeight(needed);
+                }
+            }
+
+            function render(state) {
+                $('name').textContent = state.name;
+                $('status').textContent = state.available ? t(`status.${state.status}`) : t('unavailable');
+                $('status').className = state.status === 'CHARGING' || state.status === 'BOOSTING' ? 'charging' : 'muted';
+                $('power').textContent = number(state.power / 1000);
+                $('sessionLabel').textContent = t('session');
+                $('energy').textContent = `${number(state.energy)} kWh`;
+                $('boost').hidden = !state.boost;
+                if (state.boost) {
+                    const { done, target, until } = state.boost;
+                    $('progress').style.width = `${Math.min(100, done / target * 100)}%`;
+                    $('boostText').textContent = t('boost', { done: number(done), target: number(target) })
+                        + (until ? ` · ${t('until', { time: until })}` : '');
+                }
+                buttons.forEach(button => {
+                    button.textContent = t(`mode.${button.dataset.mode}`);
+                    button.setAttribute('aria-pressed', `${button.dataset.value === state.mode}`);
+                    button.disabled = !state.available;
+                });
+                $('content').hidden = false;
+                resize();
+            }
+
+            async function refresh() {
+                if (busy)
+                    return;
+                try {
+                    const state = await Homey.api('GET', `/?deviceId=${encodeURIComponent(deviceId)}`);
+                    // A mode was chosen while waiting, so this answer is old.
+                    if (busy)
+                        return;
+                    showError('');
+                    render(state);
+                } catch (error) {
+                    showError(t('failed'));
+                }
+            }
+
+            buttons.forEach(button => button.addEventListener('click', async () => {
+                if (busy)
+                    return;
+                busy = true;
+                Homey.hapticFeedback();
+                showError('');
+                buttons.forEach(other => { other.disabled = true; });
+                try {
+                    render(await Homey.api('POST', '/mode', { deviceId, mode: button.dataset.mode }));
+                } catch (error) {
+                    buttons.forEach(other => { other.disabled = false; });
+                    showError(t('modeFailed'));
+                }
+                busy = false;
+            }));
+
+            const start = async () => {
+                if (deviceId) {
+                    await refresh();
+                    setInterval(refresh, REFRESH_MS);
+                } else {
+                    showError(t('noDevice'));
+                }
+                height = Math.ceil(document.body.scrollHeight);
+                Homey.ready({ height });
+            };
+            start();
+        }
+    </script>
+</body>
+
+</html>

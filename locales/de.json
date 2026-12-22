@@ -1,0 +1,28 @@
+{
+  "widget": {
+    "unavailable": "Nicht verfügbar",
+    "session": "Dieser Ladevorgang",
+    "boost": "Boost: __done__ von __target__ kWh",
+    "until": "fertig um __time__",
+    "failed": "Die Zappi konnte nicht gelesen werden.",
+    "modeFailed": "Der Lademodus konnte nicht geändert werden.",
+    "noDevice": "Wähle eine Zappi in den Widget-Einstellungen.",
+    "status": {
+      "EV_DISCONNECTED": "Auto getrennt",
+      "EV_CONNECTED": "Auto verbunden",
+      "WAITING_FOR_EV": "Warten auf Auto",
+      "READY_TO_CHARGE": "Ladebereit",
+      "CHARGING": "Lädt",
+      "BOOSTING": "Boost aktiv",
+      "PAUSED": "Pausiert",
+      "CHARGE_COMPLETE": "Laden abgeschlossen",
+      "FAULT": "Fehler"
+    },
+    "mode": {
+      "FAST": "Schnell",
+      "ECO": "Eco",
+      "ECO_PLUS": "Eco+",
+      "OFF": "Aus"
+    }
+  }
+}

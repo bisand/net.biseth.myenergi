@@ -1,0 +1,28 @@
+{
+  "widget": {
+    "unavailable": "Niet beschikbaar",
+    "session": "Deze sessie",
+    "boost": "Boost: __done__ van __target__ kWh",
+    "until": "klaar om __time__",
+    "failed": "De Zappi kon niet worden gelezen.",
+    "modeFailed": "De laadmodus kon niet worden gewijzigd.",
+    "noDevice": "Kies een Zappi in de widgetinstellingen.",
+    "status": {
+      "EV_DISCONNECTED": "Auto losgekoppeld",
+      "EV_CONNECTED": "Auto aangesloten",
+      "WAITING_FOR_EV": "Wachten op auto",
+      "READY_TO_CHARGE": "Klaar om te laden",
+      "CHARGING": "Laden",
+      "BOOSTING": "Boost actief",
+      "PAUSED": "Gepauzeerd",
+      "CHARGE_COMPLETE": "Laden voltooid",
+      "FAULT": "Storing"
+    },
+    "mode": {
+      "FAST": "Snel",
+      "ECO": "Eco",
+      "ECO_PLUS": "Eco+",
+      "OFF": "Uit"
+    }
+  }
+}
