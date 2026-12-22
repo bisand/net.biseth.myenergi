@@ -2,6 +2,7 @@ import { Device } from 'homey';
 import { Libbi, LibbiMode, MyEnergi, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
 import { DataCallbackFunction } from '../../dataCallbackFunction';
+import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
@@ -89,9 +90,11 @@ export class LibbiDevice extends Device {
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
     // Make sure capabilities are up to date.
-    if (this.detectCapabilityChanges()) {
-      await this.InitializeCapabilities().catch(this.error);
-    }
+    await syncCapabilities(this, this.driverCapabilities(), {
+      // The account capabilities are handled by syncAccountCapabilities.
+      ignored: (this.driver as LibbiDriver).accountCapabilities,
+      message: 'Libbi is updating its capabilities and will be back shortly.',
+    }).catch(this.error);
     await this.syncAccountCapabilities().catch(this.error);
 
     this._dataCallback = (data: LibbiData[]) => this.dataUpdated(data);
@@ -130,7 +133,8 @@ export class LibbiDevice extends Device {
   }
 
   /**
-   * Validate capabilities. Add new and delete removed capabilities.
+   * Remove and add back all capabilities. Only run when the user asks for it,
+   * since it breaks the flows that use them.
    */
   private async InitializeCapabilities(): Promise<void> {
     await this.setUnavailable('Libbi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
@@ -162,42 +166,6 @@ export class LibbiDevice extends Device {
     }
     this.log(`****** Sensor capability initialization complete ******`);
     this.setAvailable().catch(this.error);
-  }
-
-  /**
-   * Validate capabilities. Add new and delete removed capabilities.
-   */
-  private detectCapabilityChanges(): boolean {
-    let result = false;
-    this.log(`Detecting Libbi capability changes...`);
-    // The account capabilities are added and removed on their own by
-    // syncAccountCapabilities, without rebuilding the whole capability set.
-    const accountCaps = (this.driver as LibbiDriver).accountCapabilities;
-    const caps = this.getCapabilities().filter(cap => !accountCaps.includes(cap));
-    const driverCaps = this.driverCapabilities().filter(cap => !accountCaps.includes(cap));
-    for (const cap of caps) {
-      if (!driverCaps.includes(cap)) {
-        this.log(`Libbi capability ${cap} was removed.`);
-        result = true;
-      }
-    }
-    for (const cap of driverCaps) {
-      if (!this.hasCapability(cap)) {
-        this.log(`Libbi capability ${cap} was added.`);
-        result = true;
-      }
-    }
-    if (!result) {
-      // The Homey app derives the default picker from the capability order,
-      // so an order change must also trigger a rebuild.
-      if (caps.some((cap, i) => cap !== driverCaps[i])) {
-        this.log('Libbi capability order changed.');
-        result = true;
-      }
-    }
-    if (!result)
-      this.log('No changes in capabilities.');
-    return result;
   }
 
   /**

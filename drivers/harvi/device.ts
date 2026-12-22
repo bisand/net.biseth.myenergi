@@ -4,6 +4,7 @@ import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
 import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { HarviSettings } from '../../models/HarviSettings';
+import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateDirectionalEnergy, calculateEnergy, isDataStale } from '../../tools';
 import { HarviDriver } from './driver';
 import { HarviData } from "./HarviData";
@@ -85,9 +86,9 @@ class HarviDevice extends Device {
   public async onInit() {
 
     // Make sure capabilities are up to date.
-    if (this.detectCapabilityChanges()) {
-      await this.InitializeCapabilities().catch(this.error);
-    }
+    await syncCapabilities(this, (this.driver as HarviDriver).capabilities, {
+      message: 'Harvi is updating its capabilities and will be back shortly.',
+    }).catch(this.error);
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
@@ -145,7 +146,8 @@ class HarviDevice extends Device {
   }
 
   /**
-   * Validate capabilities. Add new and delete removed capabilities.
+   * Remove and add back all capabilities. Only run when the user asks for it,
+   * since it breaks the flows that use them.
    */
   private async InitializeCapabilities(): Promise<void> {
     await this.setUnavailable('Harvi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
@@ -177,39 +179,6 @@ class HarviDevice extends Device {
     }
     this.log(`****** Sensor capability initialization complete ******`);
     this.setAvailable().catch(this.error);
-  }
-
-  /**
-   * Validate capabilities. Add new and delete removed capabilities.
-   */
-  private detectCapabilityChanges(): boolean {
-    let result = false;
-    this.log(`Detecting Harvi capability changes...`);
-    const caps = this.getCapabilities();
-    for (const cap of caps) {
-      if (!(this.driver as HarviDriver).capabilities.includes(cap)) {
-        this.log(`Harvi capability ${cap} was removed.`);
-        result = true;
-      }
-    }
-    for (const cap of (this.driver as HarviDriver).capabilities) {
-      if (!this.hasCapability(cap)) {
-        this.log(`Harvi capability ${cap} was added.`);
-        result = true;
-      }
-    }
-    if (!result) {
-      // The Homey app derives the default picker from the capability order,
-      // so an order change must also trigger a rebuild.
-      const driverCaps = (this.driver as HarviDriver).capabilities;
-      if (caps.some((cap, i) => cap !== driverCaps[i])) {
-        this.log('Harvi capability order changed.');
-        result = true;
-      }
-    }
-    if (!result)
-      this.log('No changes in capabilities.');
-    return result;
   }
 
   private calculateValues(harvi: Harvi) {

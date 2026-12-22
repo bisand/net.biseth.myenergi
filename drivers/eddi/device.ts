@@ -4,6 +4,7 @@ import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
 import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { EddiSettings } from '../../models/EddiSettings';
+import { syncCapabilities } from '../../services/syncCapabilities';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
@@ -62,9 +63,9 @@ export class EddiDevice extends Device {
    */
   public async onInit() {
     // Make sure capabilities are up to date.
-    if (this.detectCapabilityChanges()) {
-      await this.InitializeCapabilities().catch(this.error);
-    }
+    await syncCapabilities(this, (this.driver as EddiDriver).capabilities, {
+      message: 'Eddi is updating its capabilities and will be back shortly.',
+    }).catch(this.error);
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
@@ -131,7 +132,8 @@ export class EddiDevice extends Device {
   }
 
   /**
-   * Validate capabilities. Add new and delete removed capabilities.
+   * Remove and add back all capabilities. Only run when the user asks for it,
+   * since it breaks the flows that use them.
    */
   private async InitializeCapabilities(): Promise<void> {
     await this.setUnavailable('Eddi is currently doing some maintenance tasks and will be back shortly.').catch(this.error);
@@ -163,39 +165,6 @@ export class EddiDevice extends Device {
     }
     this.log(`****** Sensor capability initialization complete ******`);
     this.setAvailable().catch(this.error);
-  }
-
-  /**
-   * Validate capabilities. Add new and delete removed capabilities.
-   */
-  private detectCapabilityChanges(): boolean {
-    let result = false;
-    this.log(`Detecting Eddi capability changes...`);
-    const caps = this.getCapabilities();
-    for (const cap of caps) {
-      if (!(this.driver as EddiDriver).capabilities.includes(cap)) {
-        this.log(`Eddi capability ${cap} was removed.`);
-        result = true;
-      }
-    }
-    for (const cap of (this.driver as EddiDriver).capabilities) {
-      if (!this.hasCapability(cap)) {
-        this.log(`Eddi capability ${cap} was added.`);
-        result = true;
-      }
-    }
-    if (!result) {
-      // The Homey app derives the default picker from the capability order,
-      // so an order change must also trigger a rebuild.
-      const driverCaps = (this.driver as EddiDriver).capabilities;
-      if (caps.some((cap, i) => cap !== driverCaps[i])) {
-        this.log('Eddi capability order changed.');
-        result = true;
-      }
-    }
-    if (!result)
-      this.log('No changes in capabilities.');
-    return result;
   }
 
   private calculateValues(eddi: Eddi, initializing = false) {
