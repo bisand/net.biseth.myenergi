@@ -42,12 +42,21 @@ export function getTariffBands(periods: string, cheapPrice: number, normalPrice:
 }
 
 /**
+ * Seconds since the last power measurement, or 0 when the gap is too long to
+ * tell what happened in between.
+ */
+function secondsToAccumulate(lastCalculation: Date, maxGapSeconds: number): number {
+    const seconds = Math.abs((new Date().getTime() - lastCalculation.getTime()) / 1000);
+    return seconds > maxGapSeconds ? 0 : seconds;
+}
+
+/**
  * Calculate accumulated kWh since last power measurement
+ * @param maxGapSeconds Nothing is added when the last measurement is older than this
  * @returns Accumulated kWh 
  */
-export function calculateEnergy(lastCalculation: Date, lastPower: number, currentPower: number, lastEnergy: number): number {
-    const dateNow = new Date();
-    const seconds = Math.abs((dateNow.getTime() - lastCalculation.getTime()) / 1000);
+export function calculateEnergy(lastCalculation: Date, lastPower: number, currentPower: number, lastEnergy: number, maxGapSeconds = Infinity): number {
+    const seconds = secondsToAccumulate(lastCalculation, maxGapSeconds);
     const energy: number = lastEnergy + ((((lastPower + currentPower) / 2) * seconds) / 3600000);
     // this.log(`Energy algo: ${lastEnergy} + ((((${lastPower} + ${currentPower}) / 2) * ${seconds}) / 3600000)`);
     return energy;
@@ -62,8 +71,8 @@ export function calculateEnergy(lastCalculation: Date, lastPower: number, curren
  * and taking a trapezoid instead would over-count both directions, and crediting
  * the whole interval to the sign of the latest sample under-counts the other one.
  */
-export function calculateDirectionalEnergy(lastCalculation: Date, lastPower: number, currentPower: number): { imported: number; exported: number } {
-    const seconds = Math.abs((new Date().getTime() - lastCalculation.getTime()) / 1000);
+export function calculateDirectionalEnergy(lastCalculation: Date, lastPower: number, currentPower: number, maxGapSeconds = Infinity): { imported: number; exported: number } {
+    const seconds = secondsToAccumulate(lastCalculation, maxGapSeconds);
     const toKwh = (wattSeconds: number): number => wattSeconds / 3600000;
 
     // No sign change: the trapezoid over the whole interval is already exact.

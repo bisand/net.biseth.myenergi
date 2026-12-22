@@ -126,6 +126,14 @@ export class MyEnergiApp extends Homey.App {
     }
   }
 
+  /**
+   * The longest time between two readings that energy is still calculated
+   * over. A longer gap means data was missing, so what happened is unknown.
+   */
+  public get maxEnergyGapSeconds(): number {
+    return Math.max(180, 3 * this._dataUpdateInterval / 1000);
+  }
+
   public registerDataUpdateCallback(callback: DataCallbackFunction) {
     this._dataUpdateCallbacks.push(callback);
   }

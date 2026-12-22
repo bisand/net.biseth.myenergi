@@ -344,21 +344,22 @@ export class EddiDevice extends Device {
     this.setCapabilityValue('measure_power_generated', this._generatedPower).catch(this.error);
     this.setCapabilityValue('measure_power_diverted', this._divertedPower).catch(this.error);
 
+    const maxGap = (this.homey.app as MyEnergiApp).maxEnergyGapSeconds;
     const meter_power_prev = this.getCapabilityValue('meter_power');
     const meter_power_ct1_prev = this.getCapabilityValue('meter_power_ct1');
-    const meter_power_ct1 = calculateEnergy(this._lastEnergyCalculation, this._lastCT1Power, this._ct1Power, 0);
+    const meter_power_ct1 = calculateEnergy(this._lastEnergyCalculation, this._lastCT1Power, this._ct1Power, 0, maxGap);
     this._lastCT1Power = this._ct1Power;
     const meter_power_ct2_prev = this.getCapabilityValue('meter_power_ct2');
-    const meter_power_ct2 = calculateEnergy(this._lastEnergyCalculation, this._lastCT2Power, this._ct2Power, 0);
+    const meter_power_ct2 = calculateEnergy(this._lastEnergyCalculation, this._lastCT2Power, this._ct2Power, 0, maxGap);
     this._lastCT2Power = this._ct2Power;
     const meter_power_ct3_prev = this.getCapabilityValue('meter_power_ct3');
-    const meter_power_ct3 = calculateEnergy(this._lastEnergyCalculation, this._lastCT3Power, this._ct3Power, 0);
+    const meter_power_ct3 = calculateEnergy(this._lastEnergyCalculation, this._lastCT3Power, this._ct3Power, 0, maxGap);
     this._lastCT3Power = this._ct3Power;
     const meter_power_gen_prev = this.getCapabilityValue('meter_power_generated');
-    const meter_power_gen = calculateEnergy(this._lastEnergyCalculation, this._lastGeneratedPower, this._generatedPower, 0);
+    const meter_power_gen = calculateEnergy(this._lastEnergyCalculation, this._lastGeneratedPower, this._generatedPower, 0, maxGap);
     this._lastGeneratedPower = this._generatedPower;
     const meter_power_div_prev = this.getCapabilityValue('meter_power_diverted') || 0;
-    const meter_power_div = calculateEnergy(this._lastEnergyCalculation, this._lastDivertedPower, this._divertedPower, 0);
+    const meter_power_div = calculateEnergy(this._lastEnergyCalculation, this._lastDivertedPower, this._divertedPower, 0, maxGap);
     this._lastDivertedPower = this._divertedPower;
     this._lastEnergyCalculation = new Date();
 

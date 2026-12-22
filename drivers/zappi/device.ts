@@ -304,7 +304,7 @@ export class ZappiDevice extends Device {
     this.setCapabilityValue('evcharger_charging_state', evChargerChargingState).catch(this.error);
     this.setCapabilityValue('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.error);
 
-    const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.getCapabilityValue('meter_power'));
+    const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.getCapabilityValue('meter_power'), (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
     this._lastChargingPower = this._chargingPower;
     this._lastEnergyCalculation = new Date();
 

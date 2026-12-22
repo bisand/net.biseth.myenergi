@@ -277,13 +277,14 @@ class HarviDevice extends Device {
     this.setCapabilityValue('ct3_type', this._ectt3).catch(this.error);
     this.setCapabilityValue('measure_power', this._power ? this._power : 0).catch(this.error);
 
-    const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, this.getCapabilityValue('meter_power'));
+    const maxGap = (this.homey.app as unknown as MyEnergiApp).maxEnergyGapSeconds;
+    const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, this.getCapabilityValue('meter_power'), maxGap);
 
     // Calculate imported and exported energy for Homey Energy Hub.
     // Positive power means importing from grid, negative means exporting to grid;
     // both meters advance every update, split at the crossing when the sign flips.
     if (this.hasCapability('meter_power.imported') && this.hasCapability('meter_power.exported')) {
-      const { imported, exported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power);
+      const { imported, exported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, maxGap);
       const currentImported = this.getCapabilityValue('meter_power.imported') || 0;
       const currentExported = this.getCapabilityValue('meter_power.exported') || 0;
       this.setCapabilityValue('meter_power.imported', currentImported + imported).catch(this.error);
