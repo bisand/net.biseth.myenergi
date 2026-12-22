@@ -632,6 +632,7 @@ export class ZappiDevice extends Device {
     try {
       const timeZone = this.homey.clock.getTimezone();
       const localNow = new Date(now.toLocaleString('en-US', { timeZone }));
+      const today = localNow.toDateString();
       const msSinceLocalMidnight = ((localNow.getHours() * 60 + localNow.getMinutes()) * 60 + localNow.getSeconds()) * 1000;
       const utcStartOfLocalDay = new Date(now.getTime() - msSinceLocalMidnight);
       const noHours = Math.min(24, Math.ceil(msSinceLocalMidnight / 3600000) + 1);
@@ -646,9 +647,12 @@ export class ZappiDevice extends Device {
         const joules = records.reduce((sum, record) =>
           sum + (record.h1d ?? 0) + (record.h1b ?? 0) + (record.h2d ?? 0) + (record.h2b ?? 0) + (record.h3d ?? 0) + (record.h3b ?? 0), 0);
         const chargedToday = joules / 3600000;
-        this.setCapabilityValue('charge_energy_today', Math.round(chargedToday * 100) / 100).catch(this.error);
-      } else {
-        this.setCapabilityValue('charge_energy_today', 0).catch(this.error);
+        await this.setCapabilityValue('charge_energy_today', Math.round(chargedToday * 100) / 100);
+        await this.setStoreValue('chargedTodayDate', today);
+      } else if (this.getStoreValue('chargedTodayDate') !== today) {
+        // A failed request also gives no records, so a value from today is
+        // kept. Only a value from an earlier day is cleared.
+        await this.setCapabilityValue('charge_energy_today', 0);
       }
     } catch (error) {
       this.error(`Updating charged today failed:\n${error}`);
