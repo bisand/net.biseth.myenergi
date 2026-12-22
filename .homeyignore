@@ -1,0 +1,9 @@
+# Files that are not needed in the published app.
+# The Homey CLI already leaves out dotfiles, *.ts, *.compose.json and node_modules
+# as source files.
+/Docs/
+/data/
+/test-response.json
+/eslint.config.mjs
+/CONTRIBUTING.md
+/CODE_OF_CONDUCT.md
