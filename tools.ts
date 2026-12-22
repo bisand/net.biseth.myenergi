@@ -1,6 +1,20 @@
 import { EddiMode, TariffBand } from 'myenergi-api';
 
 /**
+ * Reject when a promise has not settled within the time limit. The work behind
+ * the promise is not cancelled, but the caller no longer waits for it.
+ * @param promise The work to wait for
+ * @param ms Time limit in milliseconds
+ */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`No answer within ${ms / 1000} seconds.`)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Turn cheap periods like "23:45-05:00, 13:00-17:00" into tariff bands that
  * cover the whole day. Periods may cross midnight and overlap. No periods
  * gives the normal price all day.

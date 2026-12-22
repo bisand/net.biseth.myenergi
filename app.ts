@@ -10,7 +10,10 @@ import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
 import { SchedulerService } from './services/SchedulerService';
-import { resolveHubAccount } from './tools';
+import { resolveHubAccount, withTimeout } from './tools';
+
+// How long a status request may take before it counts as failed.
+const POLL_TIMEOUT_MS = 30 * 1000;
 
 export class MyEnergiApp extends Homey.App {
 
@@ -25,6 +28,8 @@ export class MyEnergiApp extends Homey.App {
   public fakeClientId = '';
   // Failed status polls in a row, per client.
   private _failedPolls: { [clientId: string]: number } = {};
+  // Clients that are waiting for an answer to a status request.
+  private _pollingClients = new Set<MyEnergi>();
 
   private async initClients(hubs: MyEnergiHub[]) {
     this.log(`Starting client init...`);
@@ -69,20 +74,8 @@ export class MyEnergiApp extends Homey.App {
       const updateInterval: number = this._dataUpdateInterval / 1000;
       this.log(`Starting scheduled data update. Running every ${updateInterval} seconds.`);
       if (this.clients) {
-        Object.keys(this.clients).forEach(async c => {
-          this.log(`Fetching data for ${c}`);
-          const client: MyEnergi = this.clients[c] as MyEnergi;
-          const data = await client.getStatusAll().catch(this.error);
-          // getStatusAll hides every failure (wrong serial or API key, no connection) as an empty array.
-          await this.updateHubAvailability(c, !(Array.isArray(data) && data.length === 0));
-          if (data)
-            this._dataUpdateCallbacks.forEach(callback => {
-              try {
-                callback(data);
-              } catch (error) {
-                this.error(error);
-              }
-            });
+        Object.keys(this.clients).forEach(c => {
+          this.pollHub(c).catch(this.error);
         });
       }
     }
@@ -97,6 +90,38 @@ export class MyEnergiApp extends Homey.App {
     this._schedulerService.start(this._dataUpdateInterval);
 
     this.log(`Client init complete.`);
+  }
+
+  /**
+   * Fetch the status of one hub and relay it to the drivers.
+   */
+  private async pollHub(clientId: string) {
+    const client: MyEnergi = this.clients[clientId] as MyEnergi;
+    // The previous request to this hub has not finished yet.
+    if (this._pollingClients.has(client))
+      return;
+    this._pollingClients.add(client);
+    try {
+      this.log(`Fetching data for ${clientId}`);
+      // The API client has no time limit of its own.
+      const data = await withTimeout(client.getStatusAll(), POLL_TIMEOUT_MS).catch(this.error);
+      // The clients were replaced while waiting, so this answer is out of date.
+      if (this.clients[clientId] !== client)
+        return;
+      // getStatusAll hides every failure (wrong serial or API key, no connection)
+      // as an empty array. There is no data at all when the time limit is passed.
+      await this.updateHubAvailability(clientId, !!data && !(Array.isArray(data) && data.length === 0));
+      if (data)
+        this._dataUpdateCallbacks.forEach(callback => {
+          try {
+            callback(data);
+          } catch (error) {
+            this.error(error);
+          }
+        });
+    } finally {
+      this._pollingClients.delete(client);
+    }
   }
 
   /**
