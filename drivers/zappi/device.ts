@@ -2,6 +2,7 @@ import { Device } from 'homey';
 import { AccountVehicle, MyEnergi, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
+import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { ZappiSettings } from '../../models/ZappiSettings';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { ZappiDriver } from './driver';
@@ -21,7 +22,7 @@ export class ZappiDevice extends Device {
 
   private _accountDeviceId = '';
 
-  private _callbackId = -1;
+  private _dataCallback?: DataCallbackFunction;
   private _chargeMode: ZappiChargeMode = ZappiChargeMode.Fast;
   public get chargeMode(): ZappiChargeMode {
     return this._chargeMode;
@@ -139,7 +140,8 @@ export class ZappiDevice extends Device {
     }
 
     this._settings = this.getSettings();
-    this._callbackId = (this.driver as ZappiDriver).registerDataUpdateCallback((data: ZappiData[]) => this.dataUpdated(data)) - 1;
+    this._dataCallback = (data: ZappiData[]) => this.dataUpdated(data);
+    (this.driver as ZappiDriver).registerDataUpdateCallback(this._dataCallback);
     this.deviceId = this.getData().id;
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
@@ -1102,14 +1104,17 @@ export class ZappiDevice extends Device {
           this._settings.includeCT5 = zappi.ectt5 === 'Internal Load';
           this._settings.includeCT6 = zappi.ectt6 === 'Internal Load';
         }
-      } else if (newSettings.powerCalculationMode === "manual") {
-        this._settings.includeCT1 = newSettings.includeCT1;
-        this._settings.includeCT2 = newSettings.includeCT2;
-        this._settings.includeCT3 = newSettings.includeCT3;
-        this._settings.includeCT4 = newSettings.includeCT4;
-        this._settings.includeCT5 = newSettings.includeCT5;
-        this._settings.includeCT6 = newSettings.includeCT6;
       }
+    }
+    if (newSettings.powerCalculationMode === "manual") {
+      // The checkboxes can change while the mode stays manual.
+      this._powerCalculationModeSetToAuto = false;
+      this._settings.includeCT1 = newSettings.includeCT1;
+      this._settings.includeCT2 = newSettings.includeCT2;
+      this._settings.includeCT3 = newSettings.includeCT3;
+      this._settings.includeCT4 = newSettings.includeCT4;
+      this._settings.includeCT5 = newSettings.includeCT5;
+      this._settings.includeCT6 = newSettings.includeCT6;
     }
     if (changedKeys.includes('totalEnergyOffset')) {
       const prevEnergy: number = this.getCapabilityValue('meter_power');
@@ -1144,7 +1149,8 @@ export class ZappiDevice extends Device {
    * onDeleted is called when the user deleted the device.
    */
   public async onDeleted(): Promise<void> {
-    (this.driver as ZappiDriver).removeDataUpdateCallback(this._callbackId);
+    if (this._dataCallback)
+      (this.driver as ZappiDriver).removeDataUpdateCallback(this._dataCallback);
     this.log('ZappiDevice has been deleted');
   }
 

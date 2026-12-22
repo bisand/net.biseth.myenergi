@@ -12,7 +12,7 @@ import { LibbiData } from './LibbiData';
 
 export class LibbiDriver extends Driver {
 
-  private _dataUpdateCallbacks: DataCallbackFunction[] = [];
+  private _dataUpdateCallbacks = new Set<DataCallbackFunction>();
   private readonly _capabilities: Capability[] = [
     new Capability('libbi_mode_selector', CapabilityType.Control, 1),
     new Capability('button.reset_meter', CapabilityType.Control, 2),
@@ -126,11 +126,11 @@ export class LibbiDriver extends Driver {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public registerDataUpdateCallback(callback: any) {
-    return this._dataUpdateCallbacks.push(callback);
+    this._dataUpdateCallbacks.add(callback);
   }
 
-  public removeDataUpdateCallback(callbackId: number) {
-    this._dataUpdateCallbacks.splice(callbackId, 1);
+  public removeDataUpdateCallback(callback: DataCallbackFunction) {
+    this._dataUpdateCallbacks.delete(callback);
   }
 
   public async getDeviceAndSiteName(myenergiClient: MyEnergi, deviceId: string): Promise<{ siteNameResult: AppKeyValues; libbiNameResult: KeyValue[]; }> {

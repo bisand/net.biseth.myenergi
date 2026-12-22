@@ -2,6 +2,7 @@ import { Device } from 'homey';
 import { EddiBoost, EddiMode, EddiHeaterStatus, MyEnergi, Eddi } from 'myenergi-api';
 import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
+import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { EddiSettings } from '../../models/EddiSettings';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
@@ -9,7 +10,7 @@ import { EddiData } from "./EddiData";
 
 export class EddiDevice extends Device {
 
-  private _callbackId = -1;
+  private _dataCallback?: DataCallbackFunction;
   private _onOff: EddiMode = EddiMode.Off;
   private _heaterStatus: EddiHeaterStatus = EddiHeaterStatus.Boost;
   private _lastHeaterStatus: EddiHeaterStatus = EddiHeaterStatus.Boost;
@@ -60,7 +61,8 @@ export class EddiDevice extends Device {
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
-    this._callbackId = (this.driver as EddiDriver).registerDataUpdateCallback((data: EddiData[]) => this.dataUpdated(data)) - 1;
+    this._dataCallback = (data: EddiData[]) => this.dataUpdated(data);
+    (this.driver as EddiDriver).registerDataUpdateCallback(this._dataCallback);
     this.deviceId = this.getData().id;
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
 
@@ -517,11 +519,14 @@ export class EddiDevice extends Device {
           this._settings.includeCT2 = eddi.ectt2 === 'Internal Load';
           this._settings.includeCT3 = eddi.ectt3 === 'Internal Load';
         }
-      } else if (newSettings.powerCalculationMode === "manual") {
-        this._settings.includeCT1 = newSettings.includeCT1;
-        this._settings.includeCT2 = newSettings.includeCT2;
-        this._settings.includeCT3 = newSettings.includeCT3;
       }
+    }
+    if (newSettings.powerCalculationMode === "manual") {
+      // The checkboxes can change while the mode stays manual.
+      this._powerCalculationModeSetToAuto = false;
+      this._settings.includeCT1 = newSettings.includeCT1;
+      this._settings.includeCT2 = newSettings.includeCT2;
+      this._settings.includeCT3 = newSettings.includeCT3;
     }
     if (changedKeys.includes('energyOffsetTotal')) {
       const prevEnergy: number = this.getCapabilityValue('meter_power');
@@ -581,7 +586,8 @@ export class EddiDevice extends Device {
    * onDeleted is called when the user deleted the device.
    */
   public async onDeleted() {
-    (this.driver as EddiDriver).removeDataUpdateCallback(this._callbackId);
+    if (this._dataCallback)
+      (this.driver as EddiDriver).removeDataUpdateCallback(this._dataCallback);
     this.log('EddiDevice has been deleted');
   }
 

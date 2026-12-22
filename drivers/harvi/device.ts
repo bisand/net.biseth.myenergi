@@ -2,6 +2,7 @@ import { Device } from 'homey';
 import { Harvi, MyEnergi } from 'myenergi-api';
 import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
 import { MyEnergiApp } from '../../app';
+import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { HarviSettings } from '../../models/HarviSettings';
 import { calculateDirectionalEnergy, calculateEnergy, isDataStale } from '../../tools';
 import { HarviDriver } from './driver';
@@ -16,7 +17,7 @@ function stableStringify(obj?: Record<string, unknown>): string {
 
 class HarviDevice extends Device {
 
-  private _callbackId = -1;
+  private _dataCallback?: DataCallbackFunction;
   private _ectp1 = 0;
   private _ectp2 = 0;
   private _ectp3 = 0;
@@ -83,7 +84,8 @@ class HarviDevice extends Device {
 
     this._settings = this.getSettings();
     await this.applyEnergyRole();
-    this._callbackId = (this.driver as HarviDriver).registerDataUpdateCallback((data: HarviData[]) => this.dataUpdated(data)) - 1;
+    this._dataCallback = (data: HarviData[]) => this.dataUpdated(data);
+    (this.driver as HarviDriver).registerDataUpdateCallback(this._dataCallback);
     this.deviceId = this.getData().id;
     this.log(`Device ID: ${this.deviceId}`);
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
@@ -349,11 +351,14 @@ class HarviDevice extends Device {
           this._settings.includeCT2 = harvi.ectt2 === 'Internal Load';
           this._settings.includeCT3 = harvi.ectt3 === 'Internal Load';
         }
-      } else if (newSettings.powerCalculationMode === "manual") {
-        this._settings.includeCT1 = newSettings.includeCT1;
-        this._settings.includeCT2 = newSettings.includeCT2;
-        this._settings.includeCT3 = newSettings.includeCT3;
       }
+    }
+    if (newSettings.powerCalculationMode === "manual") {
+      // The checkboxes can change while the mode stays manual.
+      this._powerCalculationModeSetToAuto = false;
+      this._settings.includeCT1 = newSettings.includeCT1;
+      this._settings.includeCT2 = newSettings.includeCT2;
+      this._settings.includeCT3 = newSettings.includeCT3;
     }
     if (changedKeys.includes('totalEnergyOffset')) {
       const prevEnergy: number = this.getCapabilityValue('meter_power');
@@ -388,7 +393,8 @@ class HarviDevice extends Device {
    * onDeleted is called when the user deleted the device.
    */
   public async onDeleted() {
-    (this.driver as HarviDriver).removeDataUpdateCallback(this._callbackId);
+    if (this._dataCallback)
+      (this.driver as HarviDriver).removeDataUpdateCallback(this._dataCallback);
     this.log('HarviDevice has been deleted');
   }
 

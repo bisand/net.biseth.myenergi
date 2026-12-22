@@ -1,6 +1,7 @@
 import { Device } from 'homey';
 import { Libbi, LibbiMode, MyEnergi, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
+import { DataCallbackFunction } from '../../dataCallbackFunction';
 import { calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
@@ -43,7 +44,7 @@ const ACCOUNT_REQUIRED_MESSAGE = 'Charge from grid needs your myenergi account e
 
 export class LibbiDevice extends Device {
 
-  private _callbackId = -1;
+  private _dataCallback?: DataCallbackFunction;
   private _isSolar = false;
   private _stateOfCharge = 0;
   private _state = 0;
@@ -86,7 +87,8 @@ export class LibbiDevice extends Device {
     }
     await this.syncAccountCapabilities().catch(this.error);
 
-    this._callbackId = (this.driver as LibbiDriver).registerDataUpdateCallback((data: LibbiData[]) => this.dataUpdated(data)) - 1;
+    this._dataCallback = (data: LibbiData[]) => this.dataUpdated(data);
+    (this.driver as LibbiDriver).registerDataUpdateCallback(this._dataCallback);
 
     try {
       this.myenergiClient = (this.homey.app as MyEnergiApp).clients[this.myenergiClientId];
@@ -522,7 +524,8 @@ export class LibbiDevice extends Device {
    * onDeleted is called when the user deleted the device.
    */
   public async onDeleted(): Promise<void> {
-    (this.driver as LibbiDriver).removeDataUpdateCallback(this._callbackId);
+    if (this._dataCallback)
+      (this.driver as LibbiDriver).removeDataUpdateCallback(this._dataCallback);
     this.log('LibbiDevice has been deleted');
   }
 }

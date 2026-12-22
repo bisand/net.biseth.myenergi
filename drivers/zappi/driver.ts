@@ -14,7 +14,7 @@ import { ZappiStatusText } from './ZappiStatusText';
 
 export class ZappiDriver extends Driver {
 
-  private _dataUpdateCallbacks: DataCallbackFunction[] = [];
+  private _dataUpdateCallbacks = new Set<DataCallbackFunction>();
   private _chargingStarted!: FlowCardTriggerDevice;
   private _chargingStopped!: FlowCardTriggerDevice;
   private _chargeModeChanged!: FlowCardTriggerDevice;
@@ -362,11 +362,11 @@ export class ZappiDriver extends Driver {
   }
 
   public registerDataUpdateCallback(callback: DataCallbackFunction) {
-    return this._dataUpdateCallbacks.push(callback);
+    this._dataUpdateCallbacks.add(callback);
   }
 
-  public removeDataUpdateCallback(callbackId: number) {
-    this._dataUpdateCallbacks.splice(callbackId, 1);
+  public removeDataUpdateCallback(callback: DataCallbackFunction) {
+    this._dataUpdateCallbacks.delete(callback);
   }
 
   public async getDeviceAndSiteName(myenergiClient: MyEnergi, deviceId: string): Promise<{ siteNameResult: AppKeyValues; zappiNameResult: KeyValue[]; }> {

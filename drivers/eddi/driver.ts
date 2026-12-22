@@ -13,7 +13,7 @@ import { EddiData } from './EddiData';
 
 export class EddiDriver extends Driver {
 
-  private _dataUpdateCallbacks: DataCallbackFunction[] = [];
+  private _dataUpdateCallbacks = new Set<DataCallbackFunction>();
   private _temperatureChanged!: FlowCardTriggerDevice;
   private _capabilities: Capability[] = [
     new Capability('onoff', CapabilityType.Control, 1),
@@ -119,11 +119,11 @@ export class EddiDriver extends Driver {
   }
 
   public registerDataUpdateCallback(callback: DataCallbackFunction) {
-    return this._dataUpdateCallbacks.push(callback);
+    this._dataUpdateCallbacks.add(callback);
   }
 
-  public removeDataUpdateCallback(callbackId: number) {
-    this._dataUpdateCallbacks.splice(callbackId, 1);
+  public removeDataUpdateCallback(callback: DataCallbackFunction) {
+    this._dataUpdateCallbacks.delete(callback);
   }
 
   public async getDeviceAndSiteName(myenergiClient: MyEnergi, deviceId: string): Promise<{ siteNameResult: AppKeyValues; eddiNameResult: KeyValue[]; }> {
