@@ -65,7 +65,6 @@ export class ZappiDriver extends Driver {
     new Capability('evcharger_charging_state', CapabilityType.Sensor, 38),
   ];
 
-  public zappiDevices: ZappiData[] = [];
   public get capabilities(): string[] {
     return this._capabilities.sort((x, y) => x.order - y.order).map(value => value.name);
   }
@@ -357,20 +356,22 @@ export class ZappiDriver extends Driver {
   }
 
   private async loadZappiDevices(): Promise<ZappiData[]> {
+    // Built anew for every pairing, since hubs and devices can change in between.
+    const found: ZappiData[] = [];
     try {
       for (const key in (this.homey.app as MyEnergiApp).clients) {
         if (Object.prototype.hasOwnProperty.call((this.homey.app as MyEnergiApp).clients, key)) {
           const client: MyEnergi = (this.homey.app as MyEnergiApp).clients[key];
           const zappis: ZappiData[] = await client.getStatusZappiAll().catch(this.error) as ZappiData[];
           for (const zappi of zappis) {
-            if (this.zappiDevices.findIndex((z: ZappiData) => z.sno === zappi.sno) === -1) {
+            if (found.findIndex((z: ZappiData) => z.sno === zappi.sno) === -1) {
               zappi.myenergiClientId = key;
-              this.zappiDevices.push(zappi);
+              found.push(zappi);
             }
           }
         }
       }
-      return this.zappiDevices;
+      return found;
     } catch (error) {
       this.error(error);
     }

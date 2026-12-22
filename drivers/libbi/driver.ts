@@ -47,7 +47,6 @@ export class LibbiDriver extends Driver {
    */
   public readonly accountCapabilities: string[] = ['libbi_charge_from_grid', 'libbi_charge_target'];
 
-  public libbiDevices: LibbiData[] = [];
   public get capabilities(): string[] {
     return this._capabilities.sort((x, y) => x.order - y.order).map(value => value.name);
   }
@@ -156,20 +155,22 @@ export class LibbiDriver extends Driver {
   }
 
   private async loadLibbiDevices(): Promise<LibbiData[]> {
+    // Built anew for every pairing, since hubs and devices can change in between.
+    const found: LibbiData[] = [];
     try {
       for (const key in (this.homey.app as MyEnergiApp).clients) {
         if (Object.prototype.hasOwnProperty.call((this.homey.app as MyEnergiApp).clients, key)) {
           const client: MyEnergi = (this.homey.app as MyEnergiApp).clients[key];
           const libbis: LibbiData[] = await client.getStatusLibbiAll().catch(this.error) as LibbiData[];
           for (const libbi of libbis) {
-            if (this.libbiDevices.findIndex((l: LibbiData) => l.sno === libbi.sno) === -1) {
+            if (found.findIndex((l: LibbiData) => l.sno === libbi.sno) === -1) {
               libbi.myenergiClientId = key;
-              this.libbiDevices.push(libbi);
+              found.push(libbi);
             }
           }
         }
       }
-      return this.libbiDevices;
+      return found;
     } catch (error) {
       this.error(error);
     }

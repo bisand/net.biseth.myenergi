@@ -51,7 +51,6 @@ export class EddiDriver extends Driver {
     new Capability('measure_temperature.tp2', CapabilityType.Sensor, 33),
   ];
 
-  public eddiDevices: EddiData[] = [];
   public get capabilities(): string[] {
     return this._capabilities.sort((x, y) => x.order - y.order).map(value => value.name);
   }
@@ -149,20 +148,22 @@ export class EddiDriver extends Driver {
   }
 
   private async loadEddiDevices(): Promise<EddiData[]> {
+    // Built anew for every pairing, since hubs and devices can change in between.
+    const found: EddiData[] = [];
     try {
       for (const key in (this.homey.app as MyEnergiApp).clients) {
         if (Object.prototype.hasOwnProperty.call((this.homey.app as MyEnergiApp).clients, key)) {
           const client: MyEnergi = (this.homey.app as MyEnergiApp).clients[key];
           const eddis: EddiData[] = await client.getStatusEddiAll().catch(this.error) as EddiData[];
           for (const eddi of eddis) {
-            if (this.eddiDevices.findIndex((e: EddiData) => e.sno === eddi.sno) === -1) {
+            if (found.findIndex((e: EddiData) => e.sno === eddi.sno) === -1) {
               eddi.myenergiClientId = key;
-              this.eddiDevices.push(eddi);
+              found.push(eddi);
             }
           }
         }
       }
-      return this.eddiDevices;
+      return found;
     } catch (error) {
       this.error(error);
     }

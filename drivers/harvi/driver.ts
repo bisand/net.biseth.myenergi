@@ -27,7 +27,6 @@ export class HarviDriver extends Driver {
     new Capability('button.reload_capabilities', CapabilityType.Control, 12),
   ];
 
-  public harviDevices: HarviData[] = [];
   public get capabilities(): string[] {
     return this._capabilities.sort((x, y) => x.order - y.order).map(value => value.name);
   }
@@ -89,20 +88,22 @@ export class HarviDriver extends Driver {
   }
 
   private async loadHarviDevices(): Promise<HarviData[]> {
+    // Built anew for every pairing, since hubs and devices can change in between.
+    const found: HarviData[] = [];
     try {
       for (const key in (this.homey.app as MyEnergiApp).clients) {
         if (Object.prototype.hasOwnProperty.call((this.homey.app as MyEnergiApp).clients, key)) {
           const client: MyEnergi = (this.homey.app as MyEnergiApp).clients[key];
           const harvis: HarviData[] = await client.getStatusHarviAll().catch(this.error) as HarviData[];
           for (const harvi of harvis) {
-            if (this.harviDevices.findIndex((h: HarviData) => h.sno === harvi.sno) === -1) {
+            if (found.findIndex((h: HarviData) => h.sno === harvi.sno) === -1) {
               harvi.myenergiClientId = key;
-              this.harviDevices.push(harvi);
+              found.push(harvi);
             }
           }
         }
       }
-      return this.harviDevices;
+      return found;
     } catch (error) {
       this.error(error);
     }
