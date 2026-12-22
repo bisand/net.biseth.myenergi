@@ -134,8 +134,8 @@ export class EddiDevice extends Device {
    * Validate capabilities. Add new and delete removed capabilities.
    */
   private async InitializeCapabilities(): Promise<void> {
-    await this.setUnavailable('Zappi is currently doing some maintenance taks and will be back shortly.').catch(this.error);
-    this.log(`****** Initializing Zappi sensor capabilities ******`);
+    await this.setUnavailable('Eddi is currently doing some maintenance tasks and will be back shortly.').catch(this.error);
+    this.log(`****** Initializing Eddi sensor capabilities ******`);
     const caps = this.getCapabilities();
     const tmpCaps: { [name: string]: unknown } = {};
     // Remove all capabilities in case the order has changed
@@ -170,11 +170,11 @@ export class EddiDevice extends Device {
    */
   private detectCapabilityChanges(): boolean {
     let result = false;
-    this.log(`Detecting Zappi capability changes...`);
+    this.log(`Detecting Eddi capability changes...`);
     const caps = this.getCapabilities();
     for (const cap of caps) {
       if (!(this.driver as EddiDriver).capabilities.includes(cap)) {
-        this.log(`Zappi capability ${cap} was removed.`);
+        this.log(`Eddi capability ${cap} was removed.`);
         result = true;
       }
     }
