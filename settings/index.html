@@ -278,7 +278,7 @@
             }
 
             function sanitizeName(name) {
-                return ('' + (name || '')).trim().replace(/[\W_]+/g, '_');
+                return ('' + (name || '')).normalize('NFC').trim().replace(/[^\p{L}\p{N}]+/gu, '_');
             }
 
             function isValidURL(string) {
