@@ -14,6 +14,7 @@ export abstract class MyEnergiDevice extends Device {
 
   protected abstract readonly deviceType: DeviceType;
   private _dataCallback?: DataCallbackFunction;
+  private _deleted = false;
 
   public deviceId!: string;
   public myenergiClientId!: string;
@@ -31,6 +32,11 @@ export abstract class MyEnergiDevice extends Device {
     return (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
   }
 
+  /** The longest gap between two readings that energy is calculated over. */
+  protected get maxEnergyGapSeconds(): number {
+    return (this.homey.app as unknown as MyEnergiApp).getMaxEnergyGapSeconds(this.myenergiClientId);
+  }
+
   protected identify(): void {
     this.deviceId = this.getData().id;
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
@@ -41,6 +47,9 @@ export abstract class MyEnergiDevice extends Device {
   protected abstract dataUpdated(data: any[]): void | Promise<void>;
 
   protected startDataUpdates(): void {
+    // The device can be deleted while onInit waits for the hub.
+    if (this._deleted)
+      return;
     this._dataCallback = data => this.dataUpdated(data);
     (this.driver as MyEnergiDriver).registerDataUpdateCallback(this._dataCallback);
   }
@@ -153,6 +162,7 @@ export abstract class MyEnergiDevice extends Device {
    * onDeleted is called when the user deleted the device.
    */
   public async onDeleted(): Promise<void> {
+    this._deleted = true;
     if (this._dataCallback)
       (this.driver as MyEnergiDriver).removeDataUpdateCallback(this._dataCallback);
     this.log(`${this.kind}Device has been deleted`);

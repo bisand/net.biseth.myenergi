@@ -69,6 +69,17 @@ describe('device life', () => {
         assert.deepEqual(fake.hub.callsTo('setAppKey'), [[`Z${SERIAL}`, 'Garage']]);
     });
 
+    it('does not update a device that was deleted while it started', async () => {
+        let starting: any;
+        fake.homey.app.getRecentStatus = async () => {
+            await starting.onDeleted();
+            return [{ eddi: [eddi()] }];
+        };
+        const { device } = await createDevice(fake, 'eddi', { beforeInit: created => starting = created });
+        await fake.publish('eddi', eddi({ grd: 10 }));
+        assert.equal(device.getCapabilityValue('measure_power'), 1500);
+    });
+
     it('stops updating a deleted device', async () => {
         const { device } = await createDevice(fake, 'eddi', { status: eddi() });
         await device.onDeleted();

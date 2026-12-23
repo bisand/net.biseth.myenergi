@@ -225,7 +225,6 @@ describe('Zappi action cards', () => {
 
     it('sets the minimum green level', async () => {
         const { device } = await start();
-        fake.hub.answers.setZappiGreenLevel = (_serial, level) => ({ mgl: level });
         await fake.flow.getActionCard('set_minimum_green_level').run({ device, minimum_green_level: 80 });
         assert.equal(device.getCapabilityValue('minimum_green_level'), 80);
     });

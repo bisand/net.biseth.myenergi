@@ -22,8 +22,8 @@ const DEFAULT_POLL_SECONDS = 60;
 
 export class MyEnergiApp extends Homey.App {
 
-  // The longest poll interval of the hubs.
-  private _dataUpdateInterval: number = DEFAULT_POLL_SECONDS * 1000;
+  // Poll interval in milliseconds, per client.
+  private _pollIntervals: { [clientId: string]: number } = {};
   private _dataUpdateCallbacks: DataCallbackFunction[] = [];
   private _apiBaseUrl = 'https://s18.myenergi.net';
 
@@ -51,7 +51,7 @@ export class MyEnergiApp extends Homey.App {
     this.accountClients = {};
     const signedInAccount = this.homey.settings.get('myenergiAccount');
     const accountClientsByAccount: { [key: string]: MyEnergiAccount } = {};
-    const pollIntervals: { [clientId: string]: number } = {};
+    this._pollIntervals = {};
     if (hubs) {
       this.clients = {};
       if (process.env.DEBUG === '1') {
@@ -73,14 +73,14 @@ export class MyEnergiApp extends Homey.App {
             accountClientsByAccount[accountKey] = new MyEnergiAccount(account.email, account.password);
           this.accountClients[`${hub.hubname}_${hub.username}`] = accountClientsByAccount[accountKey];
         }
-        pollIntervals[`${hub.hubname}_${hub.username}`] = (Number(hub.pollInterval) || DEFAULT_POLL_SECONDS) * 1000;
+        this._pollIntervals[`${hub.hubname}_${hub.username}`] = (Number(hub.pollInterval) || DEFAULT_POLL_SECONDS) * 1000;
         this.log(`Added hub ${hub.hubname} with url ${this._apiBaseUrl}`);
       });
     }
 
     this._schedulers.forEach(scheduler => scheduler.stop());
     this._schedulers = Object.keys(this.clients).map(clientId => {
-      const interval = pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
+      const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
       const poll = () => {
         this.pollHub(clientId).catch(this.error);
       };
@@ -90,7 +90,6 @@ export class MyEnergiApp extends Homey.App {
       scheduler.start();
       return scheduler;
     });
-    this._dataUpdateInterval = Math.max(DEFAULT_POLL_SECONDS * 1000, ...Object.values(pollIntervals));
 
     this.log(`Client init complete.`);
   }
@@ -187,11 +186,14 @@ export class MyEnergiApp extends Homey.App {
   }
 
   /**
-   * The longest time between two readings that energy is still calculated
-   * over. A longer gap means data was missing, so what happened is unknown.
+   * The longest time between two readings from a hub that energy is still
+   * calculated over. A longer gap means data was missing, so what happened is
+   * unknown. The half interval of margin keeps the energy after two missed
+   * polls, also when the answer is late.
    */
-  public get maxEnergyGapSeconds(): number {
-    return Math.max(180, 3 * this._dataUpdateInterval / 1000);
+  public getMaxEnergyGapSeconds(clientId: string): number {
+    const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
+    return Math.max(210, 3.5 * interval / 1000);
   }
 
   public registerDataUpdateCallback(callback: DataCallbackFunction) {

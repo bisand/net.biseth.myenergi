@@ -105,7 +105,13 @@ describe('polling', () => {
         app.registerDataUpdateCallback((data: unknown) => received.push(data));
         await poll();
         assert.deepEqual(received, [DATA, DATA]);
-        assert.equal(app.maxEnergyGapSeconds, 360);
+    });
+
+    it('allows a longer energy gap only for the hub that polls slowly', async () => {
+        settings.myenergiHubs = [HUB, { hubname: 'Cabin', username: '2', password: 'x', pollInterval: 120 }];
+        const app = await startApp();
+        assert.equal(app.getMaxEnergyGapSeconds(CLIENT), 210);
+        assert.equal(app.getMaxEnergyGapSeconds('Cabin_2'), 420);
     });
 
     it('goes on when one receiver fails', async () => {

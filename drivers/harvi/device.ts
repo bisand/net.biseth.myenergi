@@ -1,6 +1,5 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { Harvi } from 'myenergi-api';
-import { MyEnergiApp } from '../../app';
 import { HarviSettings } from '../../models/HarviSettings';
 import { calculateDirectionalEnergy, calculateEnergy, isDataStale } from '../../tools';
 import { HarviData } from "./HarviData";
@@ -185,7 +184,7 @@ class HarviDevice extends MyEnergiDevice {
     this.updateCapability('ct3_type', this._ectt3).catch(this.error);
     this.updateCapability('measure_power', this._power ? this._power : 0).catch(this.error);
 
-    const maxGap = (this.homey.app as unknown as MyEnergiApp).maxEnergyGapSeconds;
+    const maxGap = this.maxEnergyGapSeconds;
     const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, this.getCapabilityValue('meter_power'), maxGap);
 
     // Calculate imported and exported energy for Homey Energy Hub.

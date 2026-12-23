@@ -214,11 +214,11 @@ export class LibbiDevice extends MyEnergiDevice {
     if (this.hasCapability('meter_power.charged') && this.hasCapability('meter_power.discharged')) {
       if (this._batteryPower >= 0) {
         const lastChargedPower = Math.max(0, this._lastPowerMeasurement);
-        const charged = calculateEnergy(this._lastEnergyCalculation, lastChargedPower, this._batteryPower, this.getCapabilityValue('meter_power.charged') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
+        const charged = calculateEnergy(this._lastEnergyCalculation, lastChargedPower, this._batteryPower, this.getCapabilityValue('meter_power.charged') || 0, this.maxEnergyGapSeconds);
         this.updateCapability('meter_power.charged', charged).catch(this.error);
       } else {
         const lastDischargedPower = Math.abs(Math.min(0, this._lastPowerMeasurement));
-        const discharged = calculateEnergy(this._lastEnergyCalculation, lastDischargedPower, Math.abs(this._batteryPower), this.getCapabilityValue('meter_power.discharged') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
+        const discharged = calculateEnergy(this._lastEnergyCalculation, lastDischargedPower, Math.abs(this._batteryPower), this.getCapabilityValue('meter_power.discharged') || 0, this.maxEnergyGapSeconds);
         this.updateCapability('meter_power.discharged', discharged).catch(this.error);
       }
     }
@@ -233,7 +233,7 @@ export class LibbiDevice extends MyEnergiDevice {
     // night (slightly negative gen), which must not decrease the meter.
     const generatedPower = Math.max(0, this._generatedPower);
     const lastGeneratedPower = Math.max(0, this._lastPowerMeasurement);
-    const meterPower = calculateEnergy(this._lastEnergyCalculation, lastGeneratedPower, generatedPower, this.getCapabilityValue('meter_power') || 0, (this.homey.app as MyEnergiApp).maxEnergyGapSeconds);
+    const meterPower = calculateEnergy(this._lastEnergyCalculation, lastGeneratedPower, generatedPower, this.getCapabilityValue('meter_power') || 0, this.maxEnergyGapSeconds);
     this.updateCapability('meter_power', meterPower).catch(this.error);
 
     this._lastPowerMeasurement = this._generatedPower;

@@ -94,7 +94,7 @@ export function createHomey({ account = false } = {}) {
     const app = {
         clients: { [CLIENT_ID]: hub.client },
         accountClients: account ? { [CLIENT_ID]: accountService.client } : {},
-        maxEnergyGapSeconds: 300,
+        getMaxEnergyGapSeconds: () => 300,
         getRecentStatus: async () => Object.entries(status).map(([type, devices]) => ({ [type]: devices })),
         registerDataUpdateCallback: (callback: (data: any) => void) => listeners.push(callback),
     };
@@ -150,6 +150,8 @@ export interface DeviceOptions {
     settings?: { [id: string]: unknown };
     data?: { [key: string]: unknown };
     capabilities?: (driver: any) => string[];
+    /** Called with the device just before it starts. */
+    beforeInit?: (device: any) => void;
 }
 
 /** Pair and start a device, the way Homey does it. */
@@ -174,6 +176,7 @@ export async function createDevice(fake: FakeHomey, driverId: string, options: D
     const capabilities: string[] = options.capabilities?.(driver) ?? driver.capabilities;
     capabilities.forEach(name => device.capabilityValues.set(name, null));
 
+    options.beforeInit?.(device);
     await device.onInit();
     await flush();
     return { device, driver };

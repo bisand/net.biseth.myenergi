@@ -52,7 +52,7 @@ export class MyEnergiFake extends MyEnergi {
     public override setZappiGreenLevel(serialNo: string, percentage: number): Promise<any> {
         return new Promise<any>((resolve) => {
             console.log(`MyEnergiFake->setZappiGreenLevel(${serialNo}, ${percentage})`);
-            resolve({ status: 0, statustext: "" });
+            resolve({ mgl: percentage });
         });
     }
     public override setZappiPhaseSetting(serialNo: string, phaseSetting: ZappiPhaseSetting): Promise<any> {

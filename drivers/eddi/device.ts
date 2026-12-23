@@ -1,6 +1,5 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { EddiBoost, EddiMode, EddiHeaterStatus, Eddi } from 'myenergi-api';
-import { MyEnergiApp } from '../../app';
 import { EddiSettings } from '../../models/EddiSettings';
 import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
@@ -251,7 +250,7 @@ export class EddiDevice extends MyEnergiDevice {
     this.updateCapability('measure_power_generated', this._generatedPower).catch(this.error);
     this.updateCapability('measure_power_diverted', this._divertedPower).catch(this.error);
 
-    const maxGap = (this.homey.app as MyEnergiApp).maxEnergyGapSeconds;
+    const maxGap = this.maxEnergyGapSeconds;
     const meter_power_prev = this.getCapabilityValue('meter_power');
     const meter_power_ct1_prev = this.getCapabilityValue('meter_power_ct1');
     const meter_power_ct1 = calculateEnergy(this._lastEnergyCalculation, this._lastCT1Power, this._ct1Power, 0, maxGap);
