@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { ZappiBoostMode } from 'myenergi-api';
 import { readProjectJson } from './support/homey';
 import { createDevice, createHomey, FakeHomey, flush, SERIAL } from './support/harness';
 import { getFakeZappiData } from '../tools';
@@ -25,12 +26,11 @@ beforeEach(async () => {
     fake = createHomey();
     ({ device } = await createDevice(fake, 'zappi', { status: status() }));
     device.getName = () => 'Garage';
-    device.getId = () => 'homey-id';
 });
 
 describe('widget API', () => {
     it('gives the state of the chosen Zappi', async () => {
-        const state = await api.getStatus({ homey: homeyWith(device), query: { deviceId: 'homey-id' } });
+        const state = await api.getStatus({ homey: homeyWith(device), query: { zappiId: SERIAL } });
         assert.equal(state.name, 'Garage');
         assert.equal(state.status, 'CHARGING');
         assert.equal(state.mode, '3');
@@ -41,20 +41,36 @@ describe('widget API', () => {
     });
 
     it('changes the charge mode', async () => {
-        const state = await api.setMode({ homey: homeyWith(device), body: { deviceId: 'homey-id', mode: 'ECO' } });
+        const state = await api.setMode({ homey: homeyWith(device), body: { zappiId: SERIAL, mode: 'ECO' } });
         assert.deepEqual(fake.hub.callsTo('setZappiChargeMode'), [[SERIAL, 2]]);
         assert.equal(state.mode, '2');
     });
 
     it('refuses an unknown mode', async () => {
-        await assert.rejects(api.setMode({ homey: homeyWith(device), body: { deviceId: 'homey-id', mode: 'TURBO' } }));
+        await assert.rejects(api.setMode({ homey: homeyWith(device), body: { zappiId: SERIAL, mode: 'TURBO' } }));
         assert.equal(fake.hub.callsTo('setZappiChargeMode').length, 0);
     });
 
-    it('never picks one of several Zappis by guessing', async () => {
-        const other = { getId: () => 'other' };
-        await assert.rejects(api.getStatus({ homey: homeyWith(device, other), query: { deviceId: 'unknown' } }), /not found/);
-        assert.equal((await api.getStatus({ homey: homeyWith(other, device), query: { deviceId: 'homey-id' } })).name, 'Garage');
+    it('shows the chosen one of two Zappis, and never another', async () => {
+        const other = { getData: () => ({ id: '20000002' }) };
+        assert.equal((await api.getStatus({ homey: homeyWith(other, device), query: { zappiId: SERIAL } })).name, 'Garage');
+        // The chosen Zappi is deleted and one other is left.
+        await assert.rejects(api.getStatus({ homey: homeyWith(other), query: { zappiId: SERIAL } }), /not found/);
+    });
+
+    it('shows a new boost as not started', async () => {
+        fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
+        await device.setBoostMode(ZappiBoostMode.Manual, 10, '0000');
+        const state = await api.getStatus({ homey: homeyWith(device), query: { zappiId: SERIAL } });
+        assert.equal(state.boost.done, 0);
+        assert.equal(state.boost.target, 10);
+    });
+
+    it('offers the Zappis in the widget settings', async () => {
+        const { driver } = await createDevice(fake, 'zappi', { status: status() });
+        driver.getDevices = () => [device];
+        assert.deepEqual(await fake.widgetListeners.zappi('gar'), [{ id: SERIAL, name: 'Garage' }]);
+        assert.deepEqual(await fake.widgetListeners.zappi('xyz'), []);
     });
 });
 
@@ -64,7 +80,7 @@ describe('widget page', () => {
     let fail = false;
     const get = (selector: string) => window.document.querySelector(selector);
 
-    async function open(deviceIds = ['homey-id']) {
+    async function open(settings: object = { zappi: { id: SERIAL, name: 'Garage' } }) {
         requests.length = 0;
         fail = false;
         ({ window } = new JSDOM(readFileSync('widgets/zappi-charging/public/index.html', 'utf8'), { runScripts: 'dangerously' }));
@@ -73,7 +89,7 @@ describe('widget page', () => {
             ready: () => { },
             setHeight: async () => { },
             hapticFeedback: () => { },
-            getDeviceIds: () => deviceIds,
+            getSettings: () => settings,
             __: (key: string) => key.split('.').reduce((entry, part) => entry?.[part], texts) ?? key,
             api: async (method: 'GET' | 'POST', path: string, body?: object) => {
                 requests.push([method, path]);
@@ -81,7 +97,7 @@ describe('widget page', () => {
                     throw new Error('no');
                 const homey = homeyWith(device);
                 return method === 'GET'
-                    ? api.getStatus({ homey, query: { deviceId: 'homey-id' } })
+                    ? api.getStatus({ homey, query: { zappiId: new URLSearchParams(path.slice(1)).get('zappiId') } })
                     : api.setMode({ homey, body: JSON.parse(JSON.stringify(body)) });
             },
         });
@@ -115,8 +131,14 @@ describe('widget page', () => {
         assert.equal(get('[data-mode="FAST"]').disabled, false);
     });
 
+    it('shows an error instead of the values when the Zappi is gone', async () => {
+        await open({ zappi: { id: 'deleted', name: 'Old' } });
+        assert.equal(get('#content').hidden, true);
+        assert.match(get('#error').textContent, /Could not read/);
+    });
+
     it('asks for a device when none is chosen', async () => {
-        await open([]);
+        await open({});
         assert.match(get('#error').textContent, /Choose a Zappi/);
         assert.equal(requests.length, 0);
     });

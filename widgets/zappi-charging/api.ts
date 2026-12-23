@@ -2,20 +2,13 @@ import type { ZappiDevice } from '../../drivers/zappi/device';
 import type { ZappiChargeModeText } from '../../drivers/zappi/ZappiChargeModeText';
 
 /**
- * The Zappi the widget is set up with. A widget knows its device by Homey's
- * own device id, which the SDK gives no documented way to look up.
+ * The Zappi chosen in the widget settings, known by the id in its device data.
+ * Never another one, so a deleted Zappi gives an error.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function findZappi(homey: any, deviceId: string): ZappiDevice {
+function findZappi(homey: any, zappiId: string): ZappiDevice {
     const devices: ZappiDevice[] = homey.drivers.getDriver('zappi').getDevices();
-    const match = devices.find(device => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const ids = device as any;
-        return [ids.getId?.(), ids.__id].includes(deviceId);
-    });
-    // With a single Zappi there is nothing to mix up. With several, never
-    // control one that might be the wrong one.
-    const device = match ?? (devices.length === 1 ? devices[0] : undefined);
+    const device = devices.find(candidate => `${candidate.getData().id}` === zappiId);
     if (!device)
         throw new Error('The Zappi of this widget was not found.');
     return device;
@@ -46,13 +39,13 @@ function status(device: ZappiDevice) {
 
 module.exports = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    async getStatus({ homey, query }: { homey: any; query: { deviceId: string } }) {
-        return status(findZappi(homey, query.deviceId));
+    async getStatus({ homey, query }: { homey: any; query: { zappiId: string } }) {
+        return status(findZappi(homey, query.zappiId));
     },
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    async setMode({ homey, body }: { homey: any; body: { deviceId: string; mode: ZappiChargeModeText } }) {
-        const device = findZappi(homey, body.deviceId);
+    async setMode({ homey, body }: { homey: any; body: { zappiId: string; mode: ZappiChargeModeText } }) {
+        const device = findZappi(homey, body.zappiId);
         // Throws on an unknown mode.
         await device.setChargeMode(device.getChargeMode(body.mode));
         return status(device);

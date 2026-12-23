@@ -71,6 +71,7 @@ export class ZappiDriver extends MyEnergiDriver {
     this._boostModeChanged = this.homey.flow.getDeviceTriggerCard('boost_mode_changed');
     this._evConnected = this.homey.flow.getDeviceTriggerCard('ev_connected');
     this._evDisconnected = this.homey.flow.getDeviceTriggerCard('ev_disconnected');
+    this.registerWidgetSettings();
 
     // Flow logic
     const chargingCondition = this.homey.flow.getConditionCard('is_charging');
@@ -257,6 +258,14 @@ export class ZappiDriver extends MyEnergiDriver {
       }
       await dev.removeSingleCharge();
     });
+  }
+
+  /** Let the user choose which Zappi a charging widget shows. */
+  private registerWidgetSettings(): void {
+    this.homey.dashboards.getWidget('zappi-charging').registerSettingAutocompleteListener('zappi', async query =>
+      this.getDevices()
+        .map(device => ({ id: `${device.getData().id}`, name: device.getName() }))
+        .filter(zappi => zappi.name.toLowerCase().includes(query.toLowerCase())));
   }
 
   public triggerChargingStartedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {

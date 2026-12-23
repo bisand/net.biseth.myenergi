@@ -136,7 +136,8 @@
             const REFRESH_MS = 5000;
             const $ = id => document.getElementById(id);
             const t = (key, tokens) => Homey.__(`widget.${key}`, tokens);
-            const deviceId = Homey.getDeviceIds()[0];
+            // The item chosen in the autocomplete setting, see ZappiDriver.
+            const zappiId = Homey.getSettings().zappi?.id;
             const buttons = document.querySelectorAll('[data-mode]');
             const number = value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
             let busy = false;
@@ -183,13 +184,15 @@
                 if (busy)
                     return;
                 try {
-                    const state = await Homey.api('GET', `/?deviceId=${encodeURIComponent(deviceId)}`);
+                    const state = await Homey.api('GET', `/?zappiId=${encodeURIComponent(zappiId)}`);
                     // A mode was chosen while waiting, so this answer is old.
                     if (busy)
                         return;
                     showError('');
                     render(state);
                 } catch (error) {
+                    // The values may belong to a Zappi that is gone.
+                    $('content').hidden = true;
                     showError(t('failed'));
                 }
             }
@@ -202,7 +205,7 @@
                 showError('');
                 buttons.forEach(other => { other.disabled = true; });
                 try {
-                    render(await Homey.api('POST', '/mode', { deviceId, mode: button.dataset.mode }));
+                    render(await Homey.api('POST', '/mode', { zappiId, mode: button.dataset.mode }));
                 } catch (error) {
                     buttons.forEach(other => { other.disabled = false; });
                     showError(t('modeFailed'));
@@ -211,7 +214,7 @@
             }));
 
             const start = async () => {
-                if (deviceId) {
+                if (zappiId) {
                     await refresh();
                     setInterval(refresh, REFRESH_MS);
                 } else {

@@ -6,13 +6,19 @@
     "sv": "Zappi-laddning",
     "de": "Zappi Laden"
   },
-  "devices": {
-    "type": "app",
-    "singular": true,
-    "filter": {
-      "class": "evcharger"
+  "settings": [
+    {
+      "id": "zappi",
+      "type": "autocomplete",
+      "title": {
+        "en": "Zappi",
+        "no": "Zappi",
+        "nl": "Zappi",
+        "sv": "Zappi",
+        "de": "Zappi"
+      }
     }
-  },
+  ],
   "api": {
     "getStatus": {
       "method": "GET",

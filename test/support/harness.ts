@@ -99,9 +99,18 @@ export function createHomey({ account = false } = {}) {
         registerDataUpdateCallback: (callback: (data: any) => void) => listeners.push(callback),
     };
     const flow = new FlowManager();
+    const widgetListeners: { [setting: string]: (query: string) => Promise<unknown> } = {};
+    const dashboards = {
+        getWidget: () => ({
+            registerSettingAutocompleteListener: (setting: string, listener: (query: string) => Promise<unknown>) => {
+                widgetListeners[setting] = listener;
+            },
+        }),
+    };
     return {
-        homey: { app, flow, clock: { getTimezone: () => 'Europe/Stockholm' } },
+        homey: { app, flow, dashboards, clock: { getTimezone: () => 'Europe/Stockholm' } },
         flow,
+        widgetListeners,
         hub,
         account: accountService,
         /** The status a device reads when it starts. */
