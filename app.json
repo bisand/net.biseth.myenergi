@@ -3024,36 +3024,6 @@
       ]
     }
   ],
-  "widgets": {
-    "zappi-charging": {
-      "name": {
-        "en": "Zappi charging",
-        "no": "Zappi-lading",
-        "nl": "Zappi laden",
-        "sv": "Zappi-laddning",
-        "de": "Zappi Laden"
-      },
-      "devices": {
-        "type": "app",
-        "singular": true,
-        "filter": {
-          "class": "evcharger"
-        }
-      },
-      "api": {
-        "getStatus": {
-          "method": "GET",
-          "path": "/"
-        },
-        "setMode": {
-          "method": "POST",
-          "path": "/mode"
-        }
-      },
-      "id": "zappi-charging",
-      "settings": []
-    }
-  },
   "capabilities": {
     "charge_energy_today": {
       "type": "number",
