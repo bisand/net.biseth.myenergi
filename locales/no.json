@@ -1,0 +1,28 @@
+{
+  "widget": {
+    "unavailable": "Utilgjengelig",
+    "session": "Denne ladingen",
+    "boost": "Boost: __done__ av __target__ kWh",
+    "until": "ferdig __time__",
+    "failed": "Kunne ikke lese Zappi.",
+    "modeFailed": "Kunne ikke endre ladingsmodus.",
+    "noDevice": "Velg en Zappi i widget-innstillingene.",
+    "status": {
+      "EV_DISCONNECTED": "Bil frakoblet",
+      "EV_CONNECTED": "Bil tilkoblet",
+      "WAITING_FOR_EV": "Venter på bil",
+      "READY_TO_CHARGE": "Klar til lading",
+      "CHARGING": "Lader",
+      "BOOSTING": "Booster",
+      "PAUSED": "Satt på pause",
+      "CHARGE_COMPLETE": "Ladingen er ferdig",
+      "FAULT": "Feil"
+    },
+    "mode": {
+      "FAST": "Fast",
+      "ECO": "Eco",
+      "ECO_PLUS": "Eco+",
+      "OFF": "Av"
+    }
+  }
+}
