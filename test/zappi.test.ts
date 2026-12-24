@@ -1,0 +1,266 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
+import { getFakeZappiData } from '../tools';
+
+/** A Zappi with a connected car that is not charging. */
+function status(changes: object = {}) {
+    return {
+        ...getFakeZappiData(), sno: SERIAL,
+        ectt1: 'Internal Load', ectp1: 0, ectt2: 'Grid', ectp2: 0, ectp3: 0,
+        vol: 2300, frq: 50, pst: 'B1', sta: 1, zmo: 2, lck: 0, che: 0, bsm: 0, bss: 0, mgl: 50,
+        ...changes,
+    };
+}
+
+let clock: ReturnType<typeof useFakeClock>;
+let fake: FakeHomey;
+beforeEach(() => {
+    clock = useFakeClock();
+    fake = createHomey();
+});
+afterEach(() => clock.restore());
+
+const start = (options: Parameters<typeof createDevice>[2] = {}) =>
+    createDevice(fake, 'zappi', { status: status(), ...options });
+
+const triggered = (id: string) => fake.flow.getDeviceTriggerCard(id).triggered;
+
+describe('Zappi power', () => {
+    it('adds the CTs marked as internal load', async () => {
+        const { device } = await start({ status: status({ ectp1: 2300, ectp2: 900, ectt3: 'Internal Load', ectp3: 460 }) });
+        assert.equal(device.getCapabilityValue('measure_power'), 2760);
+        assert.equal(device.getCapabilityValue('measure_voltage'), 230);
+        assert.equal(device.getCapabilityValue('measure_current'), 12);
+        assert.equal(device.getCapabilityValue('measure_power_ct2'), 900);
+        assert.deepEqual(device.errors, []);
+    });
+
+    it('adds the chosen CTs in manual mode', async () => {
+        const { device } = await start({
+            status: status({ ectp1: 2300, ectp2: 900 }),
+            settings: { powerCalculationMode: 'manual', includeCT2: true },
+        });
+        assert.equal(device.getCapabilityValue('measure_power'), 900);
+    });
+
+    it('shows negative power only when the setting allows it', async () => {
+        const negative = status({ ectp1: -500 });
+        const shown = await start({ status: negative });
+        assert.equal(shown.device.getCapabilityValue('measure_power'), -500);
+        fake = createHomey();
+        const hidden = await start({ status: negative, settings: { showNegativeValues: false } });
+        assert.equal(hidden.device.getCapabilityValue('measure_power'), 0);
+    });
+
+    it('adds the chosen CTs to the house power', async () => {
+        const { device } = await start({
+            status: status({ ectp1: 2000, ectp2: 700 }),
+            settings: { includeHouseCT1: true, includeHouseCT2: true },
+        });
+        assert.equal(device.getCapabilityValue('measure_power_house'), 2700);
+    });
+});
+
+describe('Zappi energy', () => {
+    it('adds energy for the time between two statuses', async () => {
+        const { device } = await start({ status: status({ ectp1: 3600 }) });
+        assert.equal(device.getCapabilityValue('meter_power'), 0);
+        clock.advance(60);
+        await fake.publish('zappi', status({ ectp1: 3600 }));
+        assert.equal(device.getCapabilityValue('meter_power'), 0.06);
+    });
+
+    it('adds nothing after a long break in the data', async () => {
+        const { device } = await start({ status: status({ ectp1: 3600 }) });
+        clock.advance(3600);
+        await fake.publish('zappi', status({ ectp1: 3600 }));
+        assert.equal(device.getCapabilityValue('meter_power'), 0);
+    });
+
+    it('ignores the status of another Zappi', async () => {
+        const { device } = await start();
+        await fake.publish('zappi', status({ sno: '999', ectp1: 7000 }));
+        assert.equal(device.getCapabilityValue('measure_power'), 0);
+    });
+
+    it('adds the offset from the settings', async () => {
+        const { device } = await start();
+        await device.setCapabilityValue('meter_power', 10);
+        await device.onSettings({
+            oldSettings: device.getSettings(),
+            newSettings: { ...device.getSettings(), totalEnergyOffset: 5 },
+            changedKeys: ['totalEnergyOffset'],
+        });
+        assert.equal(device.getCapabilityValue('meter_power'), 15);
+    });
+
+    it('sums the history of today', async () => {
+        const { device } = await start();
+        fake.hub.answers.getDayHourHistory = () => [
+            { h1d: 3600000, h1b: 1800000, h2d: 900000 },
+            { h3b: 900000, imp: 7200000 },
+        ];
+        await fake.publish('zappi', status());
+        assert.equal(device.getCapabilityValue('charge_energy_today'), 2);
+    });
+});
+
+describe('Zappi trigger cards', () => {
+    it('does not trigger for the state at start', async () => {
+        await start({ status: status({ pst: 'C2', sta: 3 }) });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
+        for (const id of ['charging_started', 'charger_status_changed', 'ev_connected', 'charge_mode_changed', 'boost_mode_changed'])
+            assert.equal(triggered(id).length, 0, id);
+    });
+
+    it('triggers when charging starts and stops', async () => {
+        await start();
+        await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
+        await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
+        assert.equal(triggered('charging_started').length, 1);
+        assert.equal(triggered('charging_stopped').length, 0);
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5 }));
+        assert.equal(triggered('charging_stopped').length, 1);
+        assert.deepEqual(triggered('charger_status_changed').map(t => t.tokens), [
+            { charger_status: 'CHARGING' },
+            { charger_status: 'CHARGE_COMPLETE' },
+        ]);
+    });
+
+    it('triggers when the car is disconnected and connected', async () => {
+        await start();
+        await fake.publish('zappi', status({ pst: 'A' }));
+        assert.equal(triggered('ev_disconnected').length, 1);
+        await fake.publish('zappi', status({ pst: 'B1' }));
+        assert.equal(triggered('ev_connected').length, 1);
+    });
+
+    it('triggers for a charge mode or boost changed outside Homey', async () => {
+        await start();
+        await fake.publish('zappi', status({ zmo: 3 }));
+        assert.equal(triggered('charge_mode_changed').length, 1);
+        await fake.publish('zappi', status({ zmo: 3, bsm: 1, tbk: 5 }));
+        assert.equal(triggered('boost_mode_changed').length, 1);
+    });
+});
+
+describe('Zappi condition cards', () => {
+    const check = async (id: string, args: object = {}) => {
+        const { device } = await start(args);
+        return (more: object = {}) => fake.flow.getConditionCard(id).run({ device, ...more });
+    };
+
+    it('is charging', async () => {
+        const isCharging = await check('is_charging');
+        assert.equal(await isCharging(), false);
+        await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
+        assert.equal(await isCharging(), true);
+    });
+
+    it('car is connected', async () => {
+        const isConnected = await check('ev_is_connected');
+        assert.equal(await isConnected(), true);
+        await fake.publish('zappi', status({ pst: 'A' }));
+        assert.equal(await isConnected(), false);
+    });
+
+    it('charger is locked, from bit 0 of the lock field', async () => {
+        const isLocked = await check('charger_is_locked');
+        await fake.publish('zappi', status({ lck: 6 }));
+        assert.equal(await isLocked(), false);
+        await fake.publish('zappi', status({ lck: 7 }));
+        assert.equal(await isLocked(), true);
+    });
+
+    it('charge mode is', async () => {
+        const modeIs = await check('charge_mode_is');
+        assert.equal(await modeIs({ charge_mode: 'ECO' }), true);
+        assert.equal(await modeIs({ charge_mode: 'FAST' }), false);
+    });
+});
+
+describe('Zappi action cards', () => {
+    async function action(id: string, args: object = {}) {
+        const { device } = await start();
+        await fake.flow.getActionCard(id).run({ device, ...args });
+        await flush();
+        return device;
+    }
+
+    it('stops charging, and starts again in the last mode', async () => {
+        const device = await action('stop_charging');
+        assert.deepEqual(fake.hub.callsTo('setZappiChargeMode'), [[SERIAL, 4]]);
+        assert.equal(triggered('charge_mode_changed').length, 1);
+        await fake.flow.getActionCard('start_charging').run({ device });
+        assert.deepEqual(fake.hub.callsTo('setZappiChargeMode')[1], [SERIAL, 2]);
+    });
+
+    it('sets the charge mode from both cards', async () => {
+        const device = await action('set_charge_mode', { charge_mode_txt: 'ECO_PLUS' });
+        assert.equal(device.getCapabilityValue('charge_mode'), '3');
+        await fake.flow.getActionCard('select_charge_mode').run({ device, charge_mode_selector: 'FAST' });
+        assert.deepEqual(fake.hub.callsTo('setZappiChargeMode'), [[SERIAL, 3], [SERIAL, 1]]);
+    });
+
+    it('reports a command that myenergi refuses', async () => {
+        const { device } = await start();
+        fake.hub.answers.setZappiChargeMode = () => ({ status: -1 });
+        await assert.rejects(fake.flow.getActionCard('stop_charging').run({ device }), /failed/);
+        assert.equal(device.chargeMode, 2);
+    });
+
+    it('sets a boost, with the time rounded to 15 minutes', async () => {
+        await action('set_boost_mode', { boost_mode_txt: 'SMART', boost_mode_kwh: 8, boost_mode_complete_time: '06:20' });
+        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode')[0].slice(2), [8, '0615']);
+        assert.equal(triggered('boost_mode_changed').length, 1);
+    });
+
+    it('sets the phase setting', async () => {
+        const device = await action('set_phase_setting', { phase_setting: 'THREE_PHASE' });
+        assert.equal(fake.hub.callsTo('setZappiPhaseSetting').length, 1);
+        assert.equal(device.getCapabilityValue('zappi_phase_setting'), 'THREE_PHASE');
+    });
+
+    it('sets the minimum green level', async () => {
+        const { device } = await start();
+        await fake.flow.getActionCard('set_minimum_green_level').run({ device, minimum_green_level: 80 });
+        assert.equal(device.getCapabilityValue('minimum_green_level'), 80);
+    });
+
+    it('unlocks the charger', async () => {
+        const { device } = await start();
+        fake.hub.answers.unlockZappi = () => ({ status: 0 });
+        await fake.flow.getActionCard('unlock_charger').run({ device });
+        assert.deepEqual(fake.hub.callsTo('unlockZappi'), [[SERIAL]]);
+    });
+
+    it('resets the energy meter', async () => {
+        const { device } = await start();
+        await device.setCapabilityValue('meter_power', 42);
+        await fake.flow.getActionCard('reset_energy_meter_zappi').run({ device });
+        assert.equal(device.getCapabilityValue('meter_power'), 0);
+    });
+
+    it('sets and removes a single charge for tomorrow', async () => {
+        fake = createHomey({ account: true });
+        const { device } = await start();
+        const card = fake.flow.getActionCard('set_single_charge');
+        const vehicles = await card.autocompleteListeners.vehicle('fake', { device });
+        assert.deepEqual(vehicles.map((v: any) => v.name), ['Fake EV']);
+
+        await card.run({ device, kwh: 12, vehicle: vehicles[0], day: 'tomorrow', from_time: '00:00', to_time: '06:00' });
+        assert.deepEqual(fake.account.callsTo('setZappiSingleCharge'), [[`fake-${SERIAL}`, {
+            name: 'Homey', vehicleId: 'fake-vehicle', kWh: 12, date: '16-06-2026', fromTime: '00:00', toTime: '06:00',
+        }]]);
+
+        await fake.flow.getActionCard('remove_single_charge').run({ device });
+        assert.deepEqual(fake.account.callsTo('removeZappiSingleCharges'), [[`fake-${SERIAL}`, 'Homey']]);
+    });
+
+    it('asks for the account sign-in for a single charge', async () => {
+        const { device } = await start();
+        await assert.rejects(fake.flow.getActionCard('remove_single_charge').run({ device }), /account sign-in/);
+    });
+});

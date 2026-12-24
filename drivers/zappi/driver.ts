@@ -1,20 +1,15 @@
-import { Driver, FlowCardTriggerDevice } from 'homey';
+import { FlowCardTriggerDevice } from 'homey';
+import { MyEnergiDriver } from '../../services/MyEnergiDriver';
 import { Device } from 'homey/lib/FlowCardTriggerDevice';
-import { MyEnergi, ZappiChargeMode, ZappiStatus } from 'myenergi-api';
-import { AppKeyValues } from 'myenergi-api/dist/src/models/AppKeyValues';
-import { KeyValue } from 'myenergi-api/dist/src/models/KeyValue';
-import { MyEnergiApp } from '../../app';
-import { DataCallbackFunction } from '../../dataCallbackFunction';
+import { ZappiStatus } from 'myenergi-api';
 import { Capability } from '../../models/Capability';
 import { CapabilityType } from '../../models/CapabilityType';
-import { PairDevice } from '../../models/PairDevice';
 import { ZappiDevice } from './device';
-import { ZappiData } from './ZappiData';
 import { ZappiStatusText } from './ZappiStatusText';
 
-export class ZappiDriver extends Driver {
+export class ZappiDriver extends MyEnergiDriver {
 
-  private _dataUpdateCallbacks: DataCallbackFunction[] = [];
+  protected readonly deviceType = 'zappi';
   private _chargingStarted!: FlowCardTriggerDevice;
   private _chargingStopped!: FlowCardTriggerDevice;
   private _chargeModeChanged!: FlowCardTriggerDevice;
@@ -23,7 +18,7 @@ export class ZappiDriver extends Driver {
   private _evConnected!: FlowCardTriggerDevice;
   private _evDisconnected!: FlowCardTriggerDevice;
 
-  private _capabilities: Capability[] = [
+  protected readonly _capabilities: Capability[] = [
     new Capability('onoff', CapabilityType.Control, 1),
     new Capability('charge_mode_selector', CapabilityType.Control, 22),
     new Capability('button.reset_meter', CapabilityType.Control, 3),
@@ -65,21 +60,10 @@ export class ZappiDriver extends Driver {
     new Capability('evcharger_charging_state', CapabilityType.Sensor, 38),
   ];
 
-  public zappiDevices: ZappiData[] = [];
-  public get capabilities(): string[] {
-    return this._capabilities.sort((x, y) => x.order - y.order).map(value => value.name);
-  }
-
-  public get capabilityObjects(): Capability[] {
-    return this._capabilities.sort((x, y) => x.order - y.order);
-  }
-
   /**
    * onInit is called when the driver is initialized.
    */
-  public async onInit() {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.homey.app as MyEnergiApp).registerDataUpdateCallback((data: any) => this.dataUpdated(data));
+  protected registerFlowCards(): void {
     this._chargingStarted = this.homey.flow.getDeviceTriggerCard('charging_started');
     this._chargingStopped = this.homey.flow.getDeviceTriggerCard('charging_stopped');
     this._chargeModeChanged = this.homey.flow.getDeviceTriggerCard('charge_mode_changed');
@@ -165,11 +149,7 @@ export class ZappiDriver extends Driver {
         return;
       }
       dev.log(`Start Charging: ${args} - ${state}`);
-      try {
-        await dev.setChargerState(true);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargerState(true);
     });
 
     const stopChargingAction = this.homey.flow.getActionCard('stop_charging');
@@ -180,11 +160,7 @@ export class ZappiDriver extends Driver {
         return;
       }
       dev.log(`Stop Charging: ${args} - ${state}`);
-      try {
-        await dev.setChargerState(false);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargerState(false);
     });
 
     const setChargeModeAction = this.homey.flow.getActionCard('set_charge_mode');
@@ -196,15 +172,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Charge Mode: ${args.charge_mode_txt}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.chargeMode = dev.getChargeMode(args.charge_mode_txt);
-        if (dev.chargeMode !== ZappiChargeMode.Off) {
-          dev.lastOnState = dev.chargeMode;
-        }
-        await dev.setChargeMode(dev.chargeMode);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargeMode(dev.getChargeMode(args.charge_mode_txt));
     });
 
     const selectChargeModeAction = this.homey.flow.getActionCard('select_charge_mode');
@@ -216,15 +184,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Charge Mode: ${args.charge_mode_selector}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.chargeMode = dev.getChargeMode(args.charge_mode_selector);
-        if (dev.chargeMode !== ZappiChargeMode.Off) {
-          dev.lastOnState = dev.chargeMode;
-        }
-        await dev.setChargeMode(dev.chargeMode);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setChargeMode(dev.getChargeMode(args.charge_mode_selector));
     });
 
     const setBoostModeAction = this.homey.flow.getActionCard('set_boost_mode');
@@ -239,13 +199,7 @@ export class ZappiDriver extends Driver {
       const completeTime = dev.getValidBoostTime(args.boost_mode_complete_time ? args.boost_mode_complete_time : '0000');
       dev.log(`Complete time: ${completeTime}`);
       dev.log(`State: ${state}`);
-      try {
-        dev.boostMode = dev.getBoostMode(args.boost_mode_txt);
-        dev.lastBoostState = dev.boostMode;
-        await dev.setBoostMode(dev.boostMode, kwh, completeTime);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setBoostMode(dev.getBoostMode(args.boost_mode_txt), kwh, completeTime);
     });
 
     const setPhaseSettingAction = this.homey.flow.getActionCard('set_phase_setting');
@@ -269,12 +223,7 @@ export class ZappiDriver extends Driver {
       }
       dev.log(`Minimum Green Level: ${args.minimum_green_level}`);
       dev.log(`State: ${state}`);
-      dev.minimumGreenLevel = args.minimum_green_level;
-      try {
-        await dev.setMinimumGreenLevel(dev.minimumGreenLevel);
-      } catch (error) {
-        dev.error(error);
-      }
+      await dev.setMinimumGreenLevel(args.minimum_green_level);
     });
 
     const setSingleChargeAction = this.homey.flow.getActionCard('set_single_charge');
@@ -308,8 +257,6 @@ export class ZappiDriver extends Driver {
       }
       await dev.removeSingleCharge();
     });
-
-    this.log('ZappiDriver has been initialized');
   }
 
   public triggerChargingStartedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
@@ -361,113 +308,7 @@ export class ZappiDriver extends Driver {
       .catch(this.error);
   }
 
-  public registerDataUpdateCallback(callback: DataCallbackFunction) {
-    return this._dataUpdateCallbacks.push(callback);
-  }
-
-  public removeDataUpdateCallback(callbackId: number) {
-    this._dataUpdateCallbacks.splice(callbackId, 1);
-  }
-
-  public async getDeviceAndSiteName(myenergiClient: MyEnergi, deviceId: string): Promise<{ siteNameResult: AppKeyValues; zappiNameResult: KeyValue[]; }> {
-    const [siteNameResult, zappiNameResult] = await Promise.all([
-      myenergiClient.getAppKeyFull("siteName"),
-      myenergiClient.getAppKey(`Z${deviceId}`),
-    ]).catch(this.error) as [AppKeyValues, KeyValue[]];
-    return { siteNameResult, zappiNameResult };
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private dataUpdated(data: any[]) {
-    if (process.env.DEBUG === '1') this.log('Received data from app. Relaying to devices.');
-    if (data) {
-      data.forEach((d) => {
-        if (d.zappi) {
-          this._dataUpdateCallbacks.forEach(callback => {
-            callback(d.zappi);
-          });
-        }
-      });
-    }
-  }
-
-  private async loadZappiDevices(): Promise<ZappiData[]> {
-    try {
-      for (const key in (this.homey.app as MyEnergiApp).clients) {
-        if (Object.prototype.hasOwnProperty.call((this.homey.app as MyEnergiApp).clients, key)) {
-          const client: MyEnergi = (this.homey.app as MyEnergiApp).clients[key];
-          const zappis: ZappiData[] = await client.getStatusZappiAll().catch(this.error) as ZappiData[];
-          for (const zappi of zappis) {
-            if (this.zappiDevices.findIndex((z: ZappiData) => z.sno === zappi.sno) === -1) {
-              zappi.myenergiClientId = key;
-              this.zappiDevices.push(zappi);
-            }
-          }
-        }
-      }
-      return this.zappiDevices;
-    } catch (error) {
-      this.error(error);
-    }
-    return [];
-  }
-
-  private async getZappiDevices(): Promise<PairDevice[]> {
-    const zappiDevices = await this.loadZappiDevices().catch(this.error) as ZappiData[];
-    const myenergiClientId: string[] = [];
-    const result = await Promise.all(zappiDevices.map(async (v: ZappiData): Promise<PairDevice> => {
-      let deviceName = `Zappi ${v.sno}`;
-      let hubSerial = "";
-      let siteName = "";
-      let zappiSerial = `Z${v.sno}`;
-      try {
-        const client = (this.homey.app as MyEnergiApp).clients[v.myenergiClientId as string];
-        const { siteNameResult, zappiNameResult } = await this.getDeviceAndSiteName(client, v.sno);
-        hubSerial = Object.keys(siteNameResult)[0];
-        siteName = Object.values(siteNameResult)[0][0].val;
-        zappiSerial = zappiNameResult ? zappiNameResult[0]?.key : v.sno;
-        deviceName = zappiNameResult ? zappiNameResult[0].val : deviceName;
-        if (v.myenergiClientId)
-          myenergiClientId.push(v.myenergiClientId);
-      } catch (error) {
-        this.error(error);
-      }
-      return {
-        name: deviceName,
-        data: { id: v.sno },
-        icon: 'icon.svg', // relative to: /drivers/<driver_id>/assets/
-        store: {
-          myenergiClientId: v.myenergiClientId,
-        },
-        capabilities: this.capabilities,
-        capabilitiesOptions: {
-        },
-        settings: {
-          hubSerial: hubSerial,
-          siteName: siteName,
-          zappiSerial: zappiSerial,
-        },
-      } as PairDevice;
-    })).catch(this.error) as PairDevice[];
-    return result;
-  }
-
-  /**
-   * onPairListDevices is called when a user is adding a device
-   * and the 'list_devices' view is called.
-   * This should return an array with the data of devices that are available for pairing.
-   */
-  public async onPairListDevices() {
-    if (!(this.homey.app as MyEnergiApp).clients || Object.keys((this.homey.app as MyEnergiApp).clients).length < 1)
-      throw new Error("Can not find any myenergi hubs. Please add the hub credentials under myenergi app settings.");
-
-    try {
-      const devs = await this.getZappiDevices();
-      return devs ? devs : [];
-    } catch (error) {
-      throw new Error(`An error occurred while trying to fetch devices. Please check your credentials in the app settings. (${JSON.stringify(error)})`, { cause: error });
-    }
-  }
+   
 }
 
 module.exports = ZappiDriver;

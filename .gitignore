@@ -8,3 +8,6 @@ build/
 /.homeybuild/
 *.env
 .env
+
+# Compiled tests
+.testbuild/

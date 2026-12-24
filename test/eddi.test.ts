@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
+import { getFakeEddiData } from '../tools';
+
+function status(changes: object = {}) {
+    return {
+        ...getFakeEddiData(), sno: SERIAL,
+        ectt1: 'Internal Load', ectp1: 0, ectt2: 'Grid', ectp2: 0, ectt3: 'None', ectp3: 0,
+        gen: 0, div: 0, grd: 0, vol: 2300, frq: 50, sta: 1, hno: 1, tp1: 50, tp2: 127,
+        ...changes,
+    };
+}
+
+let clock: ReturnType<typeof useFakeClock>;
+let fake: FakeHomey;
+beforeEach(() => {
+    clock = useFakeClock();
+    fake = createHomey();
+});
+afterEach(() => clock.restore());
+
+const start = (options: Parameters<typeof createDevice>[2] = {}) =>
+    createDevice(fake, 'eddi', { status: status(), ...options });
+
+describe('Eddi power', () => {
+    it('reports grid power as house meter and diverted power as heater', async () => {
+        const data = status({ grd: 1500, div: 800 });
+        const meter = await start({ status: data });
+        assert.equal(meter.device.getCapabilityValue('measure_power'), 1500);
+        fake = createHomey();
+        const heater = await start({ status: data, settings: { energyRole: 'heater' } });
+        assert.equal(heater.device.getCapabilityValue('measure_power'), 800);
+    });
+
+    it('calculates the current of each CT', async () => {
+        const { device } = await start({ status: status({ ectp1: 2300 }) });
+        assert.equal(device.getCapabilityValue('measure_current_ct1'), 10);
+        assert.deepEqual(device.errors, []);
+    });
+
+    it('shows no temperature for a probe that is not connected', async () => {
+        const { device } = await start({ status: status({ tp1: -1, tp2: 45 }) });
+        assert.equal(device.getCapabilityValue('measure_temperature.tp1'), null);
+        assert.equal(device.getCapabilityValue('measure_temperature.tp2'), 45);
+    });
+
+    it('shows which heater is on', async () => {
+        const { device } = await start({ status: status({ sta: 3, hno: 2, ht1: 'Tank', ht2: 'Pool' }) });
+        assert.equal(device.getCapabilityValue('heater_1_name'), 'Tank: OFF');
+        assert.equal(device.getCapabilityValue('heater_2_name'), 'Pool: ON');
+    });
+});
+
+describe('Eddi energy', () => {
+    it('counts internal load minus generation in the total', async () => {
+        const data = status({ ectp1: 3600, ectp2: 1800, gen: 720, div: 360 });
+        const { device } = await start({ status: data });
+        // The meters start from the first status, so publish twice.
+        await fake.publish('eddi', data);
+        clock.advance(100);
+        await fake.publish('eddi', data);
+        const value = (name: string) => Number(device.getCapabilityValue(name).toFixed(6));
+        assert.equal(value('meter_power_ct1'), 0.1);
+        assert.equal(value('meter_power_ct2'), 0.05);
+        assert.equal(value('meter_power_generated'), 0.02);
+        assert.equal(value('meter_power_diverted'), 0.01);
+        // CT2 measures the grid, so only CT1 counts.
+        assert.equal(value('meter_power'), 0.08);
+    });
+});
+
+describe('Eddi flow cards', () => {
+    it('triggers when a probe reports a new temperature', async () => {
+        await start();
+        const card = fake.flow.getDeviceTriggerCard('eddi_temperature_changed');
+        await fake.publish('eddi', status());
+        assert.equal(card.triggered.length, 0);
+        await fake.publish('eddi', status({ tp1: 51 }));
+        assert.deepEqual(card.triggered.map(t => [t.tokens, t.state]), [[{ temperature: 51 }, { probe: '1' }]]);
+        // Only the flow for the same probe runs.
+        assert.equal(await card.run({ probe: '1' }, { probe: '1' }), true);
+        assert.equal(await card.run({ probe: '2' }, { probe: '1' }), false);
+    });
+
+    it('starts a boost for the chosen time, or one hour', async () => {
+        const { device } = await start();
+        const card = fake.flow.getActionCard('start_eddi_boost');
+        await card.run({ device, heater: '2', duration: 15 * 60000 });
+        await card.run({ device, heater: '1' });
+        assert.deepEqual(fake.hub.callsTo('setEddiBoost').map(args => args.slice(2)), [[15], [60]]);
+    });
+
+    it('stops a boost', async () => {
+        const { device } = await start();
+        await fake.flow.getActionCard('stop_eddi_boost').run({ device, heater: '1' });
+        assert.equal(fake.hub.callsTo('setEddiBoost').length, 1);
+    });
+
+    it('reports a boost that myenergi refuses', async () => {
+        const { device } = await start();
+        fake.hub.answers.setEddiBoost = () => ({ status: -1 });
+        await assert.rejects(fake.flow.getActionCard('start_eddi_boost').run({ device, heater: '1' }), /heater 1 failed/);
+    });
+
+    it('resets the energy meter', async () => {
+        const { device } = await start();
+        await device.setCapabilityValue('meter_power', 42);
+        await fake.flow.getActionCard('reset_energy_meter_eddi').run({ device });
+        await flush();
+        assert.equal(device.getCapabilityValue('meter_power'), 0);
+    });
+});

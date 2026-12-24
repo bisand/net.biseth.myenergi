@@ -11,5 +11,5 @@
     "sourceMap": true,
     "outDir": "./.homeybuild"
   },
-  "exclude": [".homeybuild", "build", "node_modules"]
+  "exclude": [".homeybuild", ".testbuild", "build", "node_modules", "test"]
 }

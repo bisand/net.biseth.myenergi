@@ -1,6 +1,20 @@
 import { EddiMode, TariffBand } from 'myenergi-api';
 
 /**
+ * Reject when a promise has not settled within the time limit. The work behind
+ * the promise is not cancelled, but the caller no longer waits for it.
+ * @param promise The work to wait for
+ * @param ms Time limit in milliseconds
+ */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`No answer within ${ms / 1000} seconds.`)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Turn cheap periods like "23:45-05:00, 13:00-17:00" into tariff bands that
  * cover the whole day. Periods may cross midnight and overlap. No periods
  * gives the normal price all day.
@@ -42,12 +56,21 @@ export function getTariffBands(periods: string, cheapPrice: number, normalPrice:
 }
 
 /**
+ * Seconds since the last power measurement, or 0 when the gap is too long to
+ * tell what happened in between.
+ */
+function secondsToAccumulate(lastCalculation: Date, maxGapSeconds: number): number {
+    const seconds = Math.abs((new Date().getTime() - lastCalculation.getTime()) / 1000);
+    return seconds > maxGapSeconds ? 0 : seconds;
+}
+
+/**
  * Calculate accumulated kWh since last power measurement
+ * @param maxGapSeconds Nothing is added when the last measurement is older than this
  * @returns Accumulated kWh 
  */
-export function calculateEnergy(lastCalculation: Date, lastPower: number, currentPower: number, lastEnergy: number): number {
-    const dateNow = new Date();
-    const seconds = Math.abs((dateNow.getTime() - lastCalculation.getTime()) / 1000);
+export function calculateEnergy(lastCalculation: Date, lastPower: number, currentPower: number, lastEnergy: number, maxGapSeconds = Infinity): number {
+    const seconds = secondsToAccumulate(lastCalculation, maxGapSeconds);
     const energy: number = lastEnergy + ((((lastPower + currentPower) / 2) * seconds) / 3600000);
     // this.log(`Energy algo: ${lastEnergy} + ((((${lastPower} + ${currentPower}) / 2) * ${seconds}) / 3600000)`);
     return energy;
@@ -62,8 +85,8 @@ export function calculateEnergy(lastCalculation: Date, lastPower: number, curren
  * and taking a trapezoid instead would over-count both directions, and crediting
  * the whole interval to the sign of the latest sample under-counts the other one.
  */
-export function calculateDirectionalEnergy(lastCalculation: Date, lastPower: number, currentPower: number): { imported: number; exported: number } {
-    const seconds = Math.abs((new Date().getTime() - lastCalculation.getTime()) / 1000);
+export function calculateDirectionalEnergy(lastCalculation: Date, lastPower: number, currentPower: number, maxGapSeconds = Infinity): { imported: number; exported: number } {
+    const seconds = secondsToAccumulate(lastCalculation, maxGapSeconds);
     const toKwh = (wattSeconds: number): number => wattSeconds / 3600000;
 
     // No sign change: the trapezoid over the whole interval is already exact.

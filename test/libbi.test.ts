@@ -1,0 +1,121 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createDevice, createHomey, FakeHomey, SERIAL, useFakeClock } from './support/harness';
+import { getFakeLibbiData } from '../tools';
+
+function status(changes: object = {}) {
+    return { ...getFakeLibbiData(), sno: SERIAL, soc: 60, sta: 5, lmo: 'BALANCE', div: 0, gen: 0, vol: 2300, ...changes };
+}
+
+let clock: ReturnType<typeof useFakeClock>;
+let fake: FakeHomey;
+beforeEach(() => {
+    clock = useFakeClock();
+    fake = createHomey();
+});
+afterEach(() => clock.restore());
+
+const start = (options: Parameters<typeof createDevice>[2] = {}) =>
+    createDevice(fake, 'libbi', { status: status(), ...options });
+
+/** A Libbi on a hub with an account sign-in. */
+function startWithAccount() {
+    fake = createHomey({ account: true });
+    return start({ capabilities: driver => [...driver.capabilities, ...driver.accountCapabilities] });
+}
+
+const round = (value: number) => Number(value.toFixed(6));
+
+describe('Libbi', () => {
+    it('shows the battery level, state and mode', async () => {
+        const { device } = await start({ status: status({ lmo: 'STOP', sta: 6 }) });
+        assert.equal(device.getCapabilityValue('measure_battery'), 60);
+        assert.equal(device.getCapabilityValue('libbi_status'), 'Discharging');
+        assert.equal(device.getCapabilityValue('battery_charging_state'), 'discharging');
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'STOP');
+        assert.deepEqual(device.errors, []);
+    });
+
+    it('shows the code of an unknown state', async () => {
+        const { device } = await start({ status: status({ sta: 199 }) });
+        assert.equal(device.getCapabilityValue('libbi_status'), 'Code 199');
+        assert.equal(device.getCapabilityValue('battery_charging_state'), 'idle');
+    });
+
+    it('counts charged and discharged energy apart', async () => {
+        const { device } = await start({ status: status({ div: 3600 }) });
+        clock.advance(100);
+        await fake.publish('libbi', status({ div: 3600 }));
+        assert.equal(round(device.getCapabilityValue('meter_power.charged')), 0.1);
+        clock.advance(100);
+        await fake.publish('libbi', status({ div: -3600, sta: 6 }));
+        assert.equal(round(device.getCapabilityValue('meter_power.discharged')), 0.05);
+        assert.equal(round(device.getCapabilityValue('meter_power.charged')), 0.1);
+    });
+
+    it('does not count negative generation on the solar device', async () => {
+        const { device } = await start({
+            status: status({ gen: -20 }),
+            data: { type: 'solar' },
+            capabilities: driver => driver.solarCapabilities,
+        });
+        assert.equal(device.getClass(), 'solarpanel');
+        clock.advance(100);
+        await fake.publish('libbi', status({ gen: -20 }));
+        assert.equal(device.getCapabilityValue('meter_power'), 0);
+        clock.advance(100);
+        await fake.publish('libbi', status({ gen: 3600 }));
+        assert.equal(round(device.getCapabilityValue('meter_power')), 0.05);
+    });
+});
+
+describe('Libbi flow cards', () => {
+    it('sets the mode', async () => {
+        const { device } = await start();
+        await fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'EXPORT' });
+        assert.equal(fake.hub.callsTo('setLibbiMode').length, 1);
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'EXPORT');
+    });
+
+    it('refuses a mode that the API cannot set', async () => {
+        const { device } = await start();
+        await assert.rejects(fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'MATCH' }), /can not be set/);
+        assert.equal(fake.hub.callsTo('setLibbiMode').length, 0);
+    });
+
+    it('turns charge from grid on, and the condition follows', async () => {
+        const { device } = await startWithAccount();
+        const condition = fake.flow.getConditionCard('libbi_charge_from_grid_enabled');
+        assert.equal(await condition.run({ device }), false);
+        await fake.flow.getActionCard('set_libbi_charge_from_grid').run({ device, charge_from_grid: 'on' });
+        assert.deepEqual(fake.account.callsTo('setLibbiChargeFromGrid'), [[SERIAL, true]]);
+        assert.equal(await condition.run({ device }), true);
+    });
+
+    it('sends the charge target in Wh', async () => {
+        const { device } = await startWithAccount();
+        await fake.flow.getActionCard('set_libbi_charge_target').run({ device, charge_target: 7.5 });
+        assert.deepEqual(fake.account.callsTo('setLibbiChargeTarget'), [[SERIAL, 7500]]);
+    });
+
+    it('saves the cheap periods on the dual rate tariff of the hub', async () => {
+        const { device } = await startWithAccount();
+        fake.account.answers.getHubs = () => [{ serialNo: 12345678, hubId: 'hub-1' }];
+        fake.account.answers.getDualTariff = () => [{ energySetupId: 'setup-1' }];
+        fake.account.answers.saveDualTariff = () => ({});
+        await fake.flow.getActionCard('set_libbi_cheap_tariff_periods')
+            .run({ device, periods: '00:00-06:00', cheap_price: 1, normal_price: 3 });
+        const [[[tariff]]] = fake.account.callsTo('saveDualTariff') as any;
+        assert.equal(tariff.energySetupId, 'setup-1');
+        assert.deepEqual(tariff.tariffs, [
+            { fromMinutes: 0, toMinutes: 360, price: 1 },
+            { fromMinutes: 360, toMinutes: 1440, price: 3 },
+        ]);
+    });
+
+    it('asks for the account sign-in', async () => {
+        const { device } = await start();
+        await assert.rejects(fake.flow.getActionCard('set_libbi_charge_target').run({ device, charge_target: 5 }), /account/);
+    });
+});

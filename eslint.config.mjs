@@ -5,6 +5,7 @@ export default tseslint.config(
   {
     ignores: [
       '.homeybuild/',
+      '.testbuild/',
       'build/',
       'settings/',
       '**/*.js',
