@@ -1,6 +1,6 @@
 {
   "name": "net.biseth.myenergi",
-  "version": "2.4.19",
+  "version": "2.4.20",
   "main": "app.js",
   "repository": {
     "type": "git",
