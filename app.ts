@@ -9,6 +9,7 @@ import { MyEnergiHub } from './models/MyEnergiHub';
 import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
+import { anonymizeStatus, findSerialNumbers } from './services/diagnostics';
 import { SchedulerService } from './services/SchedulerService';
 import { resolveHubAccount, withTimeout } from './tools';
 
@@ -18,6 +19,8 @@ const POLL_TIMEOUT_MS = 30 * 1000;
 const STATUS_REUSE_MS = 30 * 1000;
 // The settings page saves several keys in a row. They give one restart.
 const RESTART_DELAY_MS = 500;
+// The settings page does not wait long for an answer.
+const DIAGNOSTICS_TIMEOUT_MS = 8 * 1000;
 const DEFAULT_POLL_SECONDS = 60;
 
 export class MyEnergiApp extends Homey.App {
@@ -267,6 +270,45 @@ export class MyEnergiApp extends Homey.App {
   /*******************
    * API functions   * 
    *******************/
+
+  /**
+   * A report for bug reports, without serial numbers, names, API keys or
+   * account details.
+   */
+  public async getDiagnostics() {
+    const hubs = await Promise.all(Object.entries(this.clients).map(async ([clientId, client]) => ({
+      clientId,
+      status: await withTimeout(this.getRecentStatus(client), DIAGNOSTICS_TIMEOUT_MS).catch(() => [] as unknown[]),
+    })));
+    const devices = Object.entries(this.homey.drivers.getDrivers())
+      .flatMap(([type, driver]) => driver.getDevices().map(device => ({ type, device })));
+
+    const serials = new Set<string>();
+    hubs.forEach(hub => {
+      serials.add(hub.clientId.slice(hub.clientId.lastIndexOf('_') + 1));
+      findSerialNumbers(hub.status, serials);
+    });
+
+    return {
+      created: new Date().toISOString(),
+      appVersion: this.manifest.version,
+      homeyVersion: this.homey.version,
+      customApiBaseUrl: this._apiBaseUrl !== 'https://s18.myenergi.net',
+      hubs: hubs.map(({ clientId, status }, index) => ({
+        hub: index + 1,
+        pollSeconds: (this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000) / 1000,
+        failedPolls: this._failedPolls[clientId] || 0,
+        accountSignIn: !!this.accountClients[clientId],
+        status: anonymizeStatus(status, serials),
+      })),
+      devices: devices.map(({ type, device }) => ({
+        type,
+        hub: hubs.findIndex(hub => hub.clientId === device.getStoreValue('myenergiClientId')) + 1 || null,
+        available: device.getAvailable(),
+        capabilities: device.getCapabilities(),
+      })),
+    };
+  }
 
   /**
    * Validate credentials API call

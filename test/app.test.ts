@@ -200,6 +200,47 @@ describe('settings changes', () => {
     });
 });
 
+describe('diagnostics report', () => {
+    const STATUS = [
+        { zappi: [{ sno: 10000001, ectt1: 'Grid', ectt2: 'Anna\'s shed', ht1: 'Tank 1', grd: 500, pst: 'C2', note: 'secret', linked: 12345678 }] },
+        { asn: 's18.myenergi.net' },
+    ];
+
+    it('holds the values but nothing that identifies the user', async () => {
+        settings.myenergiAccount = { email: 'a@example.com', password: 'pass-word' };
+        answer = async () => STATUS;
+        const app = await startApp();
+        app.manifest = { version: '1.2.3' };
+        app.homey.version = '13.0.0';
+        app.homey.drivers.getDrivers = () => ({
+            zappi: {
+                getDevices: () => [{
+                    getStoreValue: () => CLIENT,
+                    getAvailable: () => true,
+                    getCapabilities: () => ['charge_mode'],
+                }],
+            },
+        });
+
+        const report = await app.getDiagnostics();
+        assert.equal(report.appVersion, '1.2.3');
+        assert.deepEqual(report.hubs[0].status, [
+            { zappi: [{ sno: '(hidden)', ectt1: 'Grid', ectt2: '(hidden)', ht1: 'Tank 1', grd: 500, pst: 'C2', note: '(hidden)', linked: '(hidden)' }] },
+            { asn: 's18.myenergi.net' },
+        ]);
+        assert.deepEqual(report.devices, [{ type: 'zappi', hub: 1, available: true, capabilities: ['charge_mode'] }]);
+        assert.doesNotMatch(JSON.stringify(report), /12345678|10000001|Home|key|example|pass-word|Anna|secret/);
+    });
+
+    it('is made also when a hub gives no data', async () => {
+        answer = async () => { throw new Error('offline'); };
+        const app = await startApp();
+        app.manifest = { version: '1.2.3' };
+        const report = await app.getDiagnostics();
+        assert.deepEqual(report.hubs[0].status, []);
+    });
+});
+
 describe('sign-in checks', () => {
     it('accepts hub credentials only when data comes back', async () => {
         const app = await startApp();

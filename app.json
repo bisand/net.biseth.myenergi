@@ -120,6 +120,10 @@
       "method": "POST",
       "path": "/account-hubs/"
     },
+    "postDiagnostics": {
+      "method": "POST",
+      "path": "/diagnostics/"
+    },
     "getTest": {
       "method": "GET",
       "path": "/"
