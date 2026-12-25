@@ -207,18 +207,24 @@ describe('diagnostics report', () => {
         { asn: 's18.myenergi.net' },
     ];
 
+    const VALUES = { charge_mode_txt: 'ECO+', ct1_type: 'Internal Load', meter_power: 12.5, ev_connected: true, heater_1_name: 'Anna', charger_status_txt: null };
+
     it('holds the values but nothing that identifies the user', async () => {
         settings.myenergiAccount = { email: 'a@example.com', password: 'pass-word' };
         answer = async () => STATUS;
         const app = await startApp();
         app.manifest = { version: '1.2.3' };
         app.homey.version = '13.0.0';
+        app.homey.platformVersion = 2;
         app.homey.drivers.getDrivers = () => ({
             zappi: {
                 getDevices: () => [{
                     getStoreValue: () => CLIENT,
                     getAvailable: () => true,
-                    getCapabilities: () => ['charge_mode'],
+                    getData: () => ({ id: '10000001' }),
+                    getSettings: () => ({ siteName: 'Home', zappiSerial: '10000001', includeCT1: true, totalEnergyOffset: 5, powerCalculationMode: 'automatic' }),
+                    getCapabilities: () => Object.keys(VALUES),
+                    getCapabilityValue: (name: keyof typeof VALUES) => VALUES[name],
                 }],
             },
         });
@@ -229,7 +235,15 @@ describe('diagnostics report', () => {
             { zappi: [{ sno: '(hidden)', ectt1: 'Grid', ectt2: '(hidden)', ht1: 'Tank 1', grd: 500, pst: 'C2', note: '(hidden)', linked: '(hidden)' }] },
             { asn: 's18.myenergi.net' },
         ]);
-        assert.deepEqual(report.devices, [{ type: 'zappi', hub: 1, available: true, capabilities: ['charge_mode'] }]);
+        assert.equal(report.homeyPlatformVersion, 2);
+        assert.equal(report.hubs[0].lastAnswer, '2026-06-15T12:00:00.000Z');
+        assert.deepEqual(report.devices, [{
+            type: 'zappi',
+            hub: 1,
+            available: true,
+            settings: { includeCT1: true, totalEnergyOffset: 5, powerCalculationMode: 'automatic' },
+            values: { ...VALUES, heater_1_name: '(hidden)' },
+        }]);
         assert.doesNotMatch(JSON.stringify(report), /12345678|10000001|Home|key|example|pass-word|Anna|secret/);
     });
 
@@ -239,6 +253,7 @@ describe('diagnostics report', () => {
         app.manifest = { version: '1.2.3' };
         const report = await app.getDiagnostics();
         assert.deepEqual(report.hubs[0].status, []);
+        assert.equal(report.hubs[0].lastAnswer, null);
     });
 });
 

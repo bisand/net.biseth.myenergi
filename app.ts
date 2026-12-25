@@ -9,7 +9,7 @@ import { MyEnergiHub } from './models/MyEnergiHub';
 import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
-import { anonymizeStatus, findSerialNumbers } from './services/diagnostics';
+import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
 import { SchedulerService } from './services/SchedulerService';
 import { resolveHubAccount, withTimeout } from './tools';
 
@@ -40,6 +40,8 @@ export class MyEnergiApp extends Homey.App {
   public fakeClientId = '';
   // Failed status polls in a row, per client.
   private _failedPolls: { [clientId: string]: number } = {};
+  // When each client last got data.
+  private _lastAnswers: { [clientId: string]: number } = {};
   // Clients that are waiting for an answer to a status request.
   private _pollingClients = new Set<MyEnergi>();
 
@@ -147,7 +149,10 @@ export class MyEnergiApp extends Homey.App {
         return;
       // getStatusAll hides every failure (wrong serial or API key, no connection)
       // as an empty array. There is no data at all when the time limit is passed.
-      await this.updateHubAvailability(clientId, !!data && !(Array.isArray(data) && data.length === 0));
+      const ok = !!data && !(Array.isArray(data) && data.length === 0);
+      if (ok)
+        this._lastAnswers[clientId] = Date.now();
+      await this.updateHubAvailability(clientId, ok);
       if (data)
         this._dataUpdateCallbacks.forEach(callback => {
           try {
@@ -276,6 +281,8 @@ export class MyEnergiApp extends Homey.App {
    * account details.
    */
   public async getDiagnostics() {
+    // Read before the report asks the hubs for their status.
+    const lastAnswers = { ...this._lastAnswers };
     const hubs = await Promise.all(Object.entries(this.clients).map(async ([clientId, client]) => ({
       clientId,
       status: await withTimeout(this.getRecentStatus(client), DIAGNOSTICS_TIMEOUT_MS).catch(() => [] as unknown[]),
@@ -288,16 +295,24 @@ export class MyEnergiApp extends Homey.App {
       serials.add(hub.clientId.slice(hub.clientId.lastIndexOf('_') + 1));
       findSerialNumbers(hub.status, serials);
     });
+    devices.forEach(({ device }) => {
+      const id = device.getData()?.id;
+      if (id)
+        serials.add(`${id}`);
+    });
 
     return {
       created: new Date().toISOString(),
       appVersion: this.manifest.version,
       homeyVersion: this.homey.version,
+      homeyPlatform: this.homey.platform || 'local',
+      homeyPlatformVersion: this.homey.platformVersion || 1,
       customApiBaseUrl: this._apiBaseUrl !== 'https://s18.myenergi.net',
       hubs: hubs.map(({ clientId, status }, index) => ({
         hub: index + 1,
         pollSeconds: (this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000) / 1000,
         failedPolls: this._failedPolls[clientId] || 0,
+        lastAnswer: lastAnswers[clientId] ? new Date(lastAnswers[clientId]).toISOString() : null,
         accountSignIn: !!this.accountClients[clientId],
         status: anonymizeStatus(status, serials),
       })),
@@ -305,7 +320,9 @@ export class MyEnergiApp extends Homey.App {
         type,
         hub: hubs.findIndex(hub => hub.clientId === device.getStoreValue('myenergiClientId')) + 1 || null,
         available: device.getAvailable(),
-        capabilities: device.getCapabilities(),
+        settings: anonymizeSettings(device.getSettings(), serials),
+        values: anonymizeValues(Object.fromEntries(device.getCapabilities()
+          .map((capability: string) => [capability, device.getCapabilityValue(capability)])), serials),
       })),
     };
   }

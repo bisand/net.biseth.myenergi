@@ -60,3 +60,33 @@ export function anonymizeStatus(value: unknown, serials: Set<string>, field = ''
         return value === '' || SAFE_TEXT[field]?.test(value) ? value : HIDDEN;
     return value;
 }
+
+// Settings with a fixed list of choices. All other text settings are left out,
+// since they hold names and serial numbers.
+const SAFE_SETTINGS = ['energyRole', 'powerCalculationMode'];
+// Capabilities whose text is written by the app itself. Heater names are not
+// among them, since the user can choose those.
+const TEXT_CAPABILITIES = /^(ct\d_type|charge_mode(_txt|_selector)?|charger_status(_txt)?|zappi_(boost_mode|boost_time|phase_setting)|evcharger_charging_state|battery_charging_state|heater_status|libbi_(status|mode_selector))$/;
+const APP_TEXT = /^(?!.*\d{6})[\w :+&()-]{0,40}$/;
+
+/**
+ * The device settings that change how values are calculated, without names and
+ * serial numbers.
+ */
+export function anonymizeSettings(settings: { [id: string]: unknown }, serials: Set<string>): { [id: string]: unknown } {
+    return Object.fromEntries(Object.entries(settings)
+        .filter(([id, value]) => !serials.has(`${value}`)
+            && (typeof value === 'number' || typeof value === 'boolean' || SAFE_SETTINGS.includes(id))));
+}
+
+/**
+ * The capability values of a device, with free text hidden.
+ */
+export function anonymizeValues(values: { [capability: string]: unknown }, serials: Set<string>): { [capability: string]: unknown } {
+    return Object.fromEntries(Object.entries(values).map(([capability, value]) => {
+        const safe = value === null || typeof value === 'boolean'
+            || (typeof value === 'number' && !serials.has(`${value}`))
+            || (typeof value === 'string' && TEXT_CAPABILITIES.test(capability) && APP_TEXT.test(value) && !serials.has(value));
+        return [capability, safe ? value : HIDDEN];
+    }));
+}
