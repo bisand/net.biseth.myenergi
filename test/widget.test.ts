@@ -58,11 +58,11 @@ describe('widget API', () => {
         await assert.rejects(api.getStatus({ homey: homeyWith(other), query: { zappiId: SERIAL } }), /not found/);
     });
 
-    it('shows a new boost as not started', async () => {
+    it('counts what the session has charged in a new manual boost', async () => {
         fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
         await device.setBoostMode(ZappiBoostMode.Manual, 10, '0000');
         const state = await api.getStatus({ homey: homeyWith(device), query: { zappiId: SERIAL } });
-        assert.equal(state.boost.done, 0);
+        assert.equal(Number(state.boost.done.toFixed(1)), 8.4);
         assert.equal(state.boost.target, 10);
     });
 

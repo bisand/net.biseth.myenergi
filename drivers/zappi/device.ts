@@ -803,8 +803,11 @@ export class ZappiDevice extends MyEnergiDevice {
       this._lastBoostState = boostMode;
       this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.error);
       this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.error);
-      // Nothing of a new boost is charged yet. The next poll may be a while away.
-      this.setCapabilityValue('zappi_boost_kwh_remaining', boostMode !== ZappiBoostMode.Stop && kWh ? kWh : 0).catch(this.error);
+      // The next poll may be a while away. A manual boost counts what the
+      // session has already charged, so only the rest remains.
+      const charged = boostMode === ZappiBoostMode.Manual ? this._chargeAdded : 0;
+      const remaining = boostMode !== ZappiBoostMode.Stop && kWh ? Math.max(0, kWh - charged) : 0;
+      this.setCapabilityValue('zappi_boost_kwh_remaining', remaining).catch(this.error);
       this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.error);
       this._boostModeCommandedAt = Date.now();
       this.updateBoostMode(boostMode, true);
