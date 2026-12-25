@@ -5,6 +5,8 @@ import type { MyEnergiApp } from '../app';
 import { DataCallbackFunction } from '../dataCallbackFunction';
 import { DeviceType } from '../models/DeviceType';
 import type { MyEnergiDriver } from './MyEnergiDriver';
+import { isCommandSuccessful } from '../tools';
+import { captureErrors } from './errorLog';
 import { CapabilitySyncOptions, syncCapabilities } from './syncCapabilities';
 
 /**
@@ -37,7 +39,20 @@ export abstract class MyEnergiDevice extends Device {
     return (this.homey.app as unknown as MyEnergiApp).getMaxEnergyGapSeconds(this.myenergiClientId);
   }
 
+  private recordError(args: unknown[]): void {
+    (this.homey.app as unknown as MyEnergiApp).errorLog?.add(this.deviceType, args);
+  }
+
+  /** Whether myenergi accepted a command. A refusal is kept for diagnostics. */
+  protected commandAccepted(result: unknown): boolean {
+    const accepted = isCommandSuccessful(result);
+    if (!accepted)
+      this.recordError(['Command not accepted:', result ?? 'no answer']);
+    return accepted;
+  }
+
   protected identify(): void {
+    captureErrors(this, args => this.recordError(args));
     this.deviceId = this.getData().id;
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
   }

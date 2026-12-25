@@ -7,6 +7,7 @@ import { DataCallbackFunction } from '../dataCallbackFunction';
 import { Capability } from '../models/Capability';
 import { DeviceType } from '../models/DeviceType';
 import { PairDevice } from '../models/PairDevice';
+import { captureErrors } from './errorLog';
 
 /** A device found on a hub. */
 export interface FoundDevice {
@@ -50,6 +51,7 @@ export abstract class MyEnergiDriver extends Driver {
    * onInit is called when the driver is initialized.
    */
   public async onInit() {
+    captureErrors(this, args => this.myenergiApp.errorLog?.add(this.deviceType, args));
     this.myenergiApp.registerDataUpdateCallback(data => this.relayData(data));
     this.registerFlowCards();
     this.log(`${this.kind}Driver has been initialized`);

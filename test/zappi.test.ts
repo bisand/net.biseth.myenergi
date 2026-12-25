@@ -209,6 +209,16 @@ describe('Zappi action cards', () => {
         fake.hub.answers.setZappiChargeMode = () => ({ status: -1 });
         await assert.rejects(fake.flow.getActionCard('stop_charging').run({ device }), /failed/);
         assert.equal(device.chargeMode, 2);
+        const [logged] = fake.errorLog.anonymized([]);
+        assert.equal(logged.source, 'zappi');
+        assert.match(logged.message, /Command not accepted: \{"status":-1\}/);
+    });
+
+    it('keeps what a device logs as an error', async () => {
+        const { device } = await start();
+        device.error('something', new Error('broke'));
+        assert.equal(fake.errorLog.anonymized([])[0].message, 'something Error: broke');
+        assert.equal(device.errors.length, 1);
     });
 
     it('sets a boost, with the time rounded to 15 minutes', async () => {

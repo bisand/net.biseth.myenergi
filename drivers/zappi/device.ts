@@ -2,7 +2,7 @@ import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { AccountVehicle, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
 import { ZappiSettings } from '../../models/ZappiSettings';
-import { calculateEnergy, isCommandSuccessful } from '../../tools';
+import { calculateEnergy } from '../../tools';
 import { ZappiDriver } from './driver';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
 import { ZappiChargeModeText } from './ZappiChargeModeText';
@@ -566,7 +566,7 @@ export class ZappiDevice extends MyEnergiDevice {
    */
   private async sendChargeMode(chargeMode: ZappiChargeMode): Promise<void> {
     const result = await this.myenergiClient?.setZappiChargeMode(this.deviceId, chargeMode);
-    if (!isCommandSuccessful(result)) {
+    if (!this.commandAccepted(result)) {
       throw new Error(JSON.stringify(result));
     }
     this._chargeMode = chargeMode;
@@ -599,7 +599,7 @@ export class ZappiDevice extends MyEnergiDevice {
   public async unlockCharger(): Promise<void> {
     try {
       const result = await this.myenergiClient?.unlockZappi(this.deviceId);
-      if (!isCommandSuccessful(result)) {
+      if (!this.commandAccepted(result)) {
         throw new Error(JSON.stringify(result));
       }
       this.log('Zappi was unlocked');
@@ -722,7 +722,7 @@ export class ZappiDevice extends MyEnergiDevice {
     let serverReason = '';
     try {
       const result = await this.myenergiClient?.setZappiPhaseSetting(this.deviceId, phaseSetting);
-      if (!isCommandSuccessful(result)) {
+      if (!this.commandAccepted(result)) {
         // Failed requests may carry the server's reason, e.g. "Only Zappi 2 supported"
         if (typeof result?.body === 'string' && result.body.length > 0) {
           serverReason = result.body;
@@ -795,7 +795,7 @@ export class ZappiDevice extends MyEnergiDevice {
   public async setBoostMode(boostMode: ZappiBoostMode, kWh?: number, completeTime?: string): Promise<void> {
     try {
       const result = await this.myenergiClient?.setZappiBoostMode(this.deviceId, boostMode, kWh, completeTime);
-      if (!isCommandSuccessful(result)) {
+      if (!this.commandAccepted(result)) {
         throw new Error(JSON.stringify(result));
       }
 

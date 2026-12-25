@@ -10,6 +10,7 @@ import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
 import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
+import { captureErrors, ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
 import { resolveHubAccount, withTimeout } from './tools';
 
@@ -42,6 +43,8 @@ export class MyEnergiApp extends Homey.App {
   private _failedPolls: { [clientId: string]: number } = {};
   // When each client last got data.
   private _lastAnswers: { [clientId: string]: number } = {};
+  // The latest errors, for the diagnostics report. Never stored.
+  public readonly errorLog = new ErrorLog();
   // Clients that are waiting for an answer to a status request.
   private _pollingClients = new Set<MyEnergi>();
 
@@ -229,6 +232,7 @@ export class MyEnergiApp extends Homey.App {
  * onInit is called when the app is initialized.
  */
   public async onInit() {
+    captureErrors(this, args => this.errorLog.add('app', args));
 
     // Start debugger, unless one is already listening (homey app run
     // starts the container with the inspector active).
@@ -301,6 +305,21 @@ export class MyEnergiApp extends Homey.App {
         serials.add(`${id}`);
     });
 
+    // Everything that must not show up in an error text.
+    const secrets = new Set<string>(serials);
+    const account = this.homey.settings.get('myenergiAccount');
+    [account, ...(this.homey.settings.get('myenergiHubs') || [])].forEach(entry => {
+      Object.values(entry || {}).forEach(value => {
+        if (typeof value === 'string')
+          secrets.add(value);
+      });
+    });
+    Object.keys(this.clients).forEach(clientId => secrets.add(clientId.slice(0, clientId.lastIndexOf('_'))));
+    devices.forEach(({ device }) => {
+      secrets.add(device.getName());
+      secrets.add(`${device.getSettings().siteName || ''}`);
+    });
+
     return {
       created: new Date().toISOString(),
       appVersion: this.manifest.version,
@@ -316,6 +335,7 @@ export class MyEnergiApp extends Homey.App {
         accountSignIn: !!this.accountClients[clientId],
         status: anonymizeStatus(status, serials),
       })),
+      errors: this.errorLog.anonymized(secrets),
       devices: devices.map(({ type, device }) => ({
         type,
         hub: hubs.findIndex(hub => hub.clientId === device.getStoreValue('myenergiClientId')) + 1 || null,
