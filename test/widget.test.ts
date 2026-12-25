@@ -78,12 +78,15 @@ describe('widget page', () => {
     let window: any;
     const requests: unknown[][] = [];
     let fail = false;
+    // The page's refresh, run by hand instead of by its timer.
+    let refresh: () => Promise<void>;
     const get = (selector: string) => window.document.querySelector(selector);
 
     async function open(settings: object = { zappi: { id: SERIAL, name: 'Garage' } }) {
         requests.length = 0;
         fail = false;
         ({ window } = new JSDOM(readFileSync('widgets/zappi-charging/public/index.html', 'utf8'), { runScripts: 'dangerously' }));
+        window.setInterval = (callback: () => Promise<void>) => { refresh = callback; };
         const texts = readProjectJson('locales', 'en.json');
         window.onHomeyReady({
             ready: () => { },
@@ -129,6 +132,30 @@ describe('widget page', () => {
         assert.match(get('#error').textContent, /Could not change/);
         assert.equal(get('[data-mode="ECO_PLUS"]').getAttribute('aria-pressed'), 'true');
         assert.equal(get('[data-mode="FAST"]').disabled, false);
+    });
+
+    it('keeps the failed mode change on screen for a while', async () => {
+        await open();
+        let now = 1000;
+        window.Date.now = () => now;
+        fail = true;
+        get('[data-mode="FAST"]').click();
+        await flush();
+        fail = false;
+        now += 5000;
+        await refresh();
+        assert.equal(get('#error').hidden, false);
+        now += 10000;
+        await refresh();
+        assert.equal(get('#error').hidden, true);
+    });
+
+    it('hides the power and mutes the status of an unavailable Zappi', async () => {
+        device.getAvailable = () => false;
+        await open();
+        assert.equal(get('#status').textContent, 'Unavailable');
+        assert.equal(get('#status').className, 'muted');
+        assert.equal(get('#powerBox').hidden, true);
     });
 
     it('shows an error instead of the values when the Zappi is gone', async () => {

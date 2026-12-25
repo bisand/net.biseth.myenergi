@@ -109,7 +109,7 @@
                     <div class="name" id="name"></div>
                     <div id="status"></div>
                 </div>
-                <div><span class="power" id="power"></span> <span class="muted">kW</span></div>
+                <div id="powerBox"><span class="power" id="power"></span> <span class="muted">kW</span></div>
             </div>
             <div class="row session">
                 <span class="muted" id="sessionLabel"></span>
@@ -134,6 +134,8 @@
             // How often the values are read from the device. This does not
             // cause any requests to myenergi.
             const REFRESH_MS = 5000;
+            // How long a failed mode change stays on screen.
+            const MODE_ERROR_MS = 15000;
             const $ = id => document.getElementById(id);
             const t = (key, tokens) => Homey.__(`widget.${key}`, tokens);
             // The item chosen in the autocomplete setting, see ZappiDriver.
@@ -142,6 +144,7 @@
             const number = value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
             let busy = false;
             let height = 0;
+            let modeErrorUntil = 0;
 
             function showError(text) {
                 $('error').textContent = text || '';
@@ -160,7 +163,10 @@
             function render(state) {
                 $('name').textContent = state.name;
                 $('status').textContent = state.available ? t(`status.${state.status}`) : t('unavailable');
-                $('status').className = state.status === 'CHARGING' || state.status === 'BOOSTING' ? 'charging' : 'muted';
+                const charging = state.status === 'CHARGING' || state.status === 'BOOSTING';
+                $('status').className = state.available && charging ? 'charging' : 'muted';
+                // The last known power says nothing about an unavailable Zappi.
+                $('powerBox').hidden = !state.available;
                 $('power').textContent = number(state.power / 1000);
                 $('sessionLabel').textContent = t('session');
                 $('energy').textContent = `${number(state.energy)} kWh`;
@@ -188,11 +194,13 @@
                     // A mode was chosen while waiting, so this answer is old.
                     if (busy)
                         return;
-                    showError('');
+                    if (Date.now() >= modeErrorUntil)
+                        showError('');
                     render(state);
                 } catch (error) {
                     // The values may belong to a Zappi that is gone.
                     $('content').hidden = true;
+                    modeErrorUntil = 0;
                     showError(t('failed'));
                 }
             }
@@ -202,12 +210,14 @@
                     return;
                 busy = true;
                 Homey.hapticFeedback();
+                modeErrorUntil = 0;
                 showError('');
                 buttons.forEach(other => { other.disabled = true; });
                 try {
                     render(await Homey.api('POST', '/mode', { zappiId, mode: button.dataset.mode }));
                 } catch (error) {
                     buttons.forEach(other => { other.disabled = false; });
+                    modeErrorUntil = Date.now() + MODE_ERROR_MS;
                     showError(t('modeFailed'));
                 }
                 busy = false;
