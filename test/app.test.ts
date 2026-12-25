@@ -234,7 +234,7 @@ describe('diagnostics report', () => {
         app.logError(new Error('Home_12345678 failed: Garage charger, key, a@example.com pass-word'));
 
         const report = await app.getDiagnostics();
-        assert.equal(report.errors[0].message, 'Error: Home_(hidden) failed: (hidden), (hidden), (hidden) (hidden)');
+        assert.equal(report.errors[0].message, 'Error: (hidden) failed: (hidden), (hidden), (hidden) (hidden)');
         assert.equal(report.appVersion, '1.2.3');
         assert.deepEqual(report.hubs[0].status, [
             { zappi: [{ sno: '(hidden)', ectt1: 'Grid', ectt2: '(hidden)', ht1: 'Tank 1', grd: 500, pst: 'C2', note: '(hidden)', linked: '(hidden)' }] },
@@ -273,6 +273,16 @@ describe('diagnostics text fields', () => {
 });
 
 describe('error log', () => {
+    it('names a hub without data by number, so that no name is left behind', async () => {
+        settings.myenergiHubs = [{ ...HUB, hubname: 'Anna Smith' }];
+        answer = async () => [];
+        const app = await startApp();
+        await poll();
+        await poll();
+        const [logged] = app.errorLog.anonymized([]);
+        assert.match(logged.message, /^No data from myenergi for hub 1 in 3 tries/);
+    });
+
     it('keeps the latest 20, and counts a repeated error once', () => {
         const log = new ErrorLog();
         for (let i = 0; i < 25; i++)

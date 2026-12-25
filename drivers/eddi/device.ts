@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { EddiBoost, EddiMode, EddiHeaterStatus, Eddi } from 'myenergi-api';
 import { EddiSettings } from '../../models/EddiSettings';
-import { calculateEnergy } from '../../tools';
+import { calculateEnergy, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
 
@@ -305,7 +305,7 @@ export class EddiDevice extends MyEnergiDevice {
   private async setEddiMode(isOn: boolean) {
     try {
       const result = await this.myenergiClient?.setEddiMode(this.deviceId, isOn ? EddiMode.On : EddiMode.Off);
-      if (!this.commandAccepted(result)) {
+      if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
       this.log(`Eddi was switched ${isOn ? 'on' : 'off'}`);
@@ -324,7 +324,7 @@ export class EddiDevice extends MyEnergiDevice {
     const boost = heater === '2' ? EddiBoost.ManualHeater2 : EddiBoost.ManualHeater1;
     try {
       const result = await this.myenergiClient?.setEddiBoost(this.deviceId, boost, minutes);
-      if (!this.commandAccepted(result)) {
+      if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
       this.log(`Eddi boost started on heater ${heater} for ${minutes} minutes`);
@@ -342,7 +342,7 @@ export class EddiDevice extends MyEnergiDevice {
     const boost = heater === '2' ? EddiBoost.CancelHeater2 : EddiBoost.CancelHeater1;
     try {
       const result = await this.myenergiClient?.setEddiBoost(this.deviceId, boost);
-      if (!this.commandAccepted(result)) {
+      if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
       this.log(`Eddi boost stopped on heater ${heater}`);

@@ -187,10 +187,15 @@ export class MyEnergiApp extends Homey.App {
     this._failedPolls[clientId] = failures;
     if (ok ? previous < maxFailures : failures !== maxFailures)
       return;
-    if (ok)
+    if (ok) {
       this.log(`myenergi data for ${clientId} is back.`);
-    else
-      this.logError(`No data from myenergi for ${clientId} in ${failures} tries. Check the hub serial number and API key.`);
+    } else {
+      const message = (hub: string) => `No data from myenergi for ${hub} in ${failures} tries. Check the hub serial number and API key.`;
+      this.error(message(clientId));
+      // The report gets the number of the hub, since its name would stay in
+      // the list after the hub is removed.
+      this.errorLog.add('app', [message(`hub ${Object.keys(this.clients).indexOf(clientId) + 1}`)]);
+    }
     for (const driver of Object.values(this.homey.drivers.getDrivers())) {
       for (const device of driver.getDevices()) {
         if (device.getStoreValue('myenergiClientId') !== clientId)
@@ -320,7 +325,7 @@ export class MyEnergiApp extends Homey.App {
           secrets.add(value);
       });
     });
-    Object.keys(this.clients).forEach(clientId => secrets.add(clientId.slice(0, clientId.lastIndexOf('_'))));
+    Object.keys(this.clients).forEach(clientId => secrets.add(clientId).add(clientId.slice(0, clientId.lastIndexOf('_'))));
     devices.forEach(({ device }) => {
       secrets.add(device.getName());
       secrets.add(`${device.getSettings().siteName || ''}`);

@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { Libbi, LibbiMode, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { calculateEnergy, getTariffBands } from '../../tools';
+import { calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
 import { LibbiModeText } from './LibbiModeText';
@@ -303,7 +303,7 @@ export class LibbiDevice extends MyEnergiDevice {
     }
     try {
       const result = await this.myenergiClient?.setLibbiMode(this.deviceId, mode);
-      if (!this.commandAccepted(result)) {
+      if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
       }
       this._mode = modeText as LibbiModeText;

@@ -5,7 +5,6 @@ import type { MyEnergiApp } from '../app';
 import { DataCallbackFunction } from '../dataCallbackFunction';
 import { DeviceType } from '../models/DeviceType';
 import type { MyEnergiDriver } from './MyEnergiDriver';
-import { isCommandSuccessful } from '../tools';
 import { CapabilitySyncOptions, syncCapabilities } from './syncCapabilities';
 
 /**
@@ -24,7 +23,7 @@ export abstract class MyEnergiDevice extends Device {
   // The SDK's own error method is left as it is: replacing it stops the app.
   public logError = (...args: unknown[]): void => {
     this.error(...args);
-    this.recordError(args);
+    (this.homey.app as unknown as MyEnergiApp).errorLog?.add(this.deviceType, args);
   };
 
   /** The device type as a name, like "Zappi". */
@@ -43,18 +42,6 @@ export abstract class MyEnergiDevice extends Device {
   /** The longest gap between two readings that energy is calculated over. */
   protected get maxEnergyGapSeconds(): number {
     return (this.homey.app as unknown as MyEnergiApp).getMaxEnergyGapSeconds(this.myenergiClientId);
-  }
-
-  private recordError(args: unknown[]): void {
-    (this.homey.app as unknown as MyEnergiApp).errorLog?.add(this.deviceType, args);
-  }
-
-  /** Whether myenergi accepted a command. A refusal is kept for diagnostics. */
-  protected commandAccepted(result: unknown): boolean {
-    const accepted = isCommandSuccessful(result);
-    if (!accepted)
-      this.recordError(['Command not accepted:', result ?? 'no answer']);
-    return accepted;
   }
 
   protected identify(): void {
@@ -175,7 +162,8 @@ export abstract class MyEnergiDevice extends Device {
     if (result && result.length && result[0].val === name)
       this.log(`${this.kind}Device was renamed to ${name}`);
     else
-      this.logError(`Failed to rename ${this.kind}Device to ${name} at myenergi`);
+      // Without the name: a later rename would leave it in the diagnostics report.
+      this.logError(`Failed to rename ${this.kind}Device at myenergi`);
   }
 
   /**
