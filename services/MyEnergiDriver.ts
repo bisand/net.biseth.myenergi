@@ -7,7 +7,6 @@ import { DataCallbackFunction } from '../dataCallbackFunction';
 import { Capability } from '../models/Capability';
 import { DeviceType } from '../models/DeviceType';
 import { PairDevice } from '../models/PairDevice';
-import { captureErrors } from './errorLog';
 
 /** A device found on a hub. */
 export interface FoundDevice {
@@ -31,6 +30,13 @@ const STATUS_LOADERS: { [type in DeviceType]: (client: MyEnergi) => Promise<unkn
  */
 export abstract class MyEnergiDriver extends Driver {
 
+  /** Log an error and keep it for the diagnostics report. */
+  // The SDK's own error method is left as it is: replacing it stops the app.
+  public logError = (...args: unknown[]): void => {
+    this.error(...args);
+    this.myenergiApp.errorLog?.add(this.deviceType, args);
+  };
+
   protected abstract readonly deviceType: DeviceType;
   protected abstract readonly _capabilities: Capability[];
   private _dataUpdateCallbacks = new Set<DataCallbackFunction>();
@@ -51,7 +57,6 @@ export abstract class MyEnergiDriver extends Driver {
    * onInit is called when the driver is initialized.
    */
   public async onInit() {
-    captureErrors(this, args => this.myenergiApp.errorLog?.add(this.deviceType, args));
     this.myenergiApp.registerDataUpdateCallback(data => this.relayData(data));
     this.registerFlowCards();
     this.log(`${this.kind}Driver has been initialized`);
@@ -94,7 +99,7 @@ export abstract class MyEnergiDriver extends Driver {
   private async findDevices(): Promise<FoundDevice[]> {
     const clients = this.myenergiApp.clients;
     const perHub = await Promise.all(Object.keys(clients).map(async key => {
-      const devices = await STATUS_LOADERS[this.deviceType](clients[key]).catch(this.error) as FoundDevice[] | undefined;
+      const devices = await STATUS_LOADERS[this.deviceType](clients[key]).catch(this.logError) as FoundDevice[] | undefined;
       return (devices ?? []).map(device => Object.assign(device, { myenergiClientId: key }));
     }));
     const found: FoundDevice[] = [];
@@ -143,7 +148,7 @@ export abstract class MyEnergiDriver extends Driver {
         serial = nameResult ? nameResult[0]?.key : found.sno;
         name = nameResult ? nameResult[0].val : name;
       } catch (error) {
-        this.error(error);
+        this.logError(error);
       }
       this.log(`Found: ${name}`);
       return this.toPairDevices(found, name, { hubSerial, siteName, [`${this.deviceType}Serial`]: serial });

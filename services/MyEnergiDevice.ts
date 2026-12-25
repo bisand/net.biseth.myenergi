@@ -6,7 +6,6 @@ import { DataCallbackFunction } from '../dataCallbackFunction';
 import { DeviceType } from '../models/DeviceType';
 import type { MyEnergiDriver } from './MyEnergiDriver';
 import { isCommandSuccessful } from '../tools';
-import { captureErrors } from './errorLog';
 import { CapabilitySyncOptions, syncCapabilities } from './syncCapabilities';
 
 /**
@@ -20,6 +19,13 @@ export abstract class MyEnergiDevice extends Device {
 
   public deviceId!: string;
   public myenergiClientId!: string;
+
+  /** Log an error and keep it for the diagnostics report. */
+  // The SDK's own error method is left as it is: replacing it stops the app.
+  public logError = (...args: unknown[]): void => {
+    this.error(...args);
+    this.recordError(args);
+  };
 
   /** The device type as a name, like "Zappi". */
   protected get kind(): string {
@@ -52,7 +58,6 @@ export abstract class MyEnergiDevice extends Device {
   }
 
   protected identify(): void {
-    captureErrors(this, args => this.recordError(args));
     this.deviceId = this.getData().id;
     this.myenergiClientId = this.getStoreValue('myenergiClientId');
   }
@@ -104,7 +109,7 @@ export abstract class MyEnergiDevice extends Device {
     await syncCapabilities(this, this.driverCapabilities(), {
       ...this.capabilitySyncOptions(),
       message: `${this.kind} is updating its capabilities and will be back shortly.`,
-    }).catch(this.error);
+    }).catch(this.logError);
   }
 
   /**
@@ -112,17 +117,17 @@ export abstract class MyEnergiDevice extends Device {
    * since it breaks the flows that use them.
    */
   protected async reloadCapabilities(): Promise<void> {
-    await this.setUnavailable(`${this.kind} is currently doing some maintenance tasks and will be back shortly.`).catch(this.error);
+    await this.setUnavailable(`${this.kind} is currently doing some maintenance tasks and will be back shortly.`).catch(this.logError);
     this.log(`****** Initializing ${this.kind} sensor capabilities ******`);
     const values: { [name: string]: unknown } = {};
     // Remove all capabilities in case the order has changed
     for (const cap of this.getCapabilities()) {
       try {
         values[cap] = this.getCapabilityValue(cap);
-        await this.removeCapability(cap).catch(this.error);
+        await this.removeCapability(cap).catch(this.logError);
         this.log(`*** ${cap} - Removed`);
       } catch (error) {
-        this.error(error);
+        this.logError(error);
       }
     }
     // Re-apply all capabilities.
@@ -130,16 +135,16 @@ export abstract class MyEnergiDevice extends Device {
       try {
         if (this.hasCapability(cap))
           continue;
-        await this.addCapability(cap).catch(this.error);
+        await this.addCapability(cap).catch(this.logError);
         if (values[cap] !== undefined && values[cap] !== null)
-          this.setCapabilityValue(cap, values[cap]).catch(this.error);
+          this.setCapabilityValue(cap, values[cap]).catch(this.logError);
         this.log(`*** ${cap} - Added`);
       } catch (error) {
-        this.error(error);
+        this.logError(error);
       }
     }
     this.log(`****** Sensor capability initialization complete ******`);
-    this.setAvailable().catch(this.error);
+    this.setAvailable().catch(this.logError);
   }
 
   /** Fill in the site and serial number settings, when they are missing. */
@@ -154,9 +159,9 @@ export abstract class MyEnergiDevice extends Device {
         siteName: Object.values(siteNameResult)[0][0].val,
         hubSerial: Object.keys(siteNameResult)[0],
         [serialKey]: nameResult[0]?.key,
-      }).catch(this.error);
+      }).catch(this.logError);
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
   }
 
@@ -166,11 +171,11 @@ export abstract class MyEnergiDevice extends Device {
    * @param {string} name The new name
    */
   public async onRenamed(name: string): Promise<void> {
-    const result = await this.myenergiClient?.setAppKey(`${this.kind.charAt(0)}${this.deviceId}`, name).catch(this.error) as KeyValue[];
+    const result = await this.myenergiClient?.setAppKey(`${this.kind.charAt(0)}${this.deviceId}`, name).catch(this.logError) as KeyValue[];
     if (result && result.length && result[0].val === name)
       this.log(`${this.kind}Device was renamed to ${name}`);
     else
-      this.error(`Failed to rename ${this.kind}Device to ${name} at myenergi`);
+      this.logError(`Failed to rename ${this.kind}Device to ${name} at myenergi`);
   }
 
   /**

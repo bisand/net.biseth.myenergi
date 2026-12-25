@@ -231,7 +231,7 @@ describe('diagnostics report', () => {
             },
         });
 
-        app.error(new Error('Home_12345678 failed: Garage charger, key, a@example.com pass-word'));
+        app.logError(new Error('Home_12345678 failed: Garage charger, key, a@example.com pass-word'));
 
         const report = await app.getDiagnostics();
         assert.equal(report.errors[0].message, 'Error: Home_(hidden) failed: (hidden), (hidden), (hidden) (hidden)');

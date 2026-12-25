@@ -10,7 +10,7 @@ import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
 import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
-import { captureErrors, ErrorLog } from './services/errorLog';
+import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
 import { resolveHubAccount, withTimeout } from './tools';
 
@@ -45,6 +45,13 @@ export class MyEnergiApp extends Homey.App {
   private _lastAnswers: { [clientId: string]: number } = {};
   // The latest errors, for the diagnostics report. Never stored.
   public readonly errorLog = new ErrorLog();
+
+  /** Log an error and keep it for the diagnostics report. */
+  // The SDK's own error method is left as it is: replacing it stops the app.
+  public logError = (...args: unknown[]): void => {
+    this.error(...args);
+    this.errorLog.add('app', args);
+  };
   // Clients that are waiting for an answer to a status request.
   private _pollingClients = new Set<MyEnergi>();
 
@@ -90,7 +97,7 @@ export class MyEnergiApp extends Homey.App {
     this._schedulers = Object.keys(this.clients).map(clientId => {
       const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
       const poll = () => {
-        this.pollHub(clientId).catch(this.error);
+        this.pollHub(clientId).catch(this.logError);
       };
       this.log(`Fetching data for ${clientId} every ${interval / 1000} seconds.`);
       poll();
@@ -131,7 +138,7 @@ export class MyEnergiApp extends Homey.App {
     if (this._restartTimer)
       this.homey.clearTimeout(this._restartTimer);
     this._restartTimer = this.homey.setTimeout(() => {
-      this.initClients(this.homey.settings.get('myenergiHubs')).catch(this.error);
+      this.initClients(this.homey.settings.get('myenergiHubs')).catch(this.logError);
     }, RESTART_DELAY_MS);
   }
 
@@ -146,7 +153,7 @@ export class MyEnergiApp extends Homey.App {
     this._pollingClients.add(client);
     try {
       this.log(`Fetching data for ${clientId}`);
-      const data = await this.requestStatus(client).catch(this.error);
+      const data = await this.requestStatus(client).catch(this.logError);
       // The clients were replaced while waiting, so this answer is out of date.
       if (this.clients[clientId] !== client)
         return;
@@ -161,7 +168,7 @@ export class MyEnergiApp extends Homey.App {
           try {
             callback(data);
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         });
     } finally {
@@ -183,7 +190,7 @@ export class MyEnergiApp extends Homey.App {
     if (ok)
       this.log(`myenergi data for ${clientId} is back.`);
     else
-      this.error(`No data from myenergi for ${clientId} in ${failures} tries. Check the hub serial number and API key.`);
+      this.logError(`No data from myenergi for ${clientId} in ${failures} tries. Check the hub serial number and API key.`);
     for (const driver of Object.values(this.homey.drivers.getDrivers())) {
       for (const device of driver.getDevices()) {
         if (device.getStoreValue('myenergiClientId') !== clientId)
@@ -191,7 +198,7 @@ export class MyEnergiApp extends Homey.App {
         await (ok
           ? device.setAvailable()
           : device.setUnavailable('No data from myenergi. Check the hub serial number and API key in the app settings.')
-        ).catch(this.error);
+        ).catch(this.logError);
       }
     }
   }
@@ -214,7 +221,7 @@ export class MyEnergiApp extends Homey.App {
   private async checkCredential(apiBaseUrl: string, username: string, password: string): Promise<boolean> {
     try {
       const client = new MyEnergi(username, password, apiBaseUrl);
-      const data = await client.getStatusAll().catch(this.error);
+      const data = await client.getStatusAll().catch(this.logError);
       this.log(`Credential check: ${JSON.stringify(data)}`);
       // The API client returns an empty array when authentication fails,
       // while a successful request always contains at least one entry
@@ -232,7 +239,6 @@ export class MyEnergiApp extends Homey.App {
  * onInit is called when the app is initialized.
  */
   public async onInit() {
-    captureErrors(this, args => this.errorLog.add('app', args));
 
     // Start debugger, unless one is already listening (homey app run
     // starts the container with the inspector active).
@@ -352,7 +358,7 @@ export class MyEnergiApp extends Homey.App {
    * @param body Credentials
    */
   public async validateCredentials(body: Credential): Promise<Response> {
-    const res = await this.checkCredential(this._apiBaseUrl, body.username, body.password).catch(this.error);
+    const res = await this.checkCredential(this._apiBaseUrl, body.username, body.password).catch(this.logError);
     return res ? { result: 'ok' } : { result: 'error' } as Response;
   }
 

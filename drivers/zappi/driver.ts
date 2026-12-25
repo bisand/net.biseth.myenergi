@@ -77,7 +77,7 @@ export class ZappiDriver extends MyEnergiDriver {
     chargingCondition.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: is_charging');
+        this.logError('Unable to detect device on flow: is_charging');
         return;
       }
       dev.log(`Is Charging: ${args} - ${state}`);
@@ -90,7 +90,7 @@ export class ZappiDriver extends MyEnergiDriver {
     evConnectedCondition.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: ev_is_connected');
+        this.logError('Unable to detect device on flow: ev_is_connected');
         return;
       }
       dev.log(`EV Is Connected: ${args} - ${state}`);
@@ -101,7 +101,7 @@ export class ZappiDriver extends MyEnergiDriver {
     chargerLockedCondition.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: charger_is_locked');
+        this.logError('Unable to detect device on flow: charger_is_locked');
         return;
       }
       dev.log(`Charger Is Locked: ${args} - ${state}`);
@@ -112,7 +112,7 @@ export class ZappiDriver extends MyEnergiDriver {
     unlockChargerAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: unlock_charger');
+        this.logError('Unable to detect device on flow: unlock_charger');
         return;
       }
       dev.log(`Unlock Charger: ${args} - ${state}`);
@@ -123,7 +123,7 @@ export class ZappiDriver extends MyEnergiDriver {
     chargeModeCondition.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: charge_mode_is');
+        this.logError('Unable to detect device on flow: charge_mode_is');
         return;
       }
       dev.log(`Charge Mode Is: ${args.charge_mode} - ${state}`);
@@ -134,7 +134,7 @@ export class ZappiDriver extends MyEnergiDriver {
     resetEnergyMeterAction.registerRunListener(async (args) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: reset_energy_meter_zappi');
+        this.logError('Unable to detect device on flow: reset_energy_meter_zappi');
         return;
       }
       dev.log('Resetting energy meter from flow');
@@ -145,7 +145,7 @@ export class ZappiDriver extends MyEnergiDriver {
     startChargingAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: start_charging');
+        this.logError('Unable to detect device on flow: start_charging');
         return;
       }
       dev.log(`Start Charging: ${args} - ${state}`);
@@ -156,7 +156,7 @@ export class ZappiDriver extends MyEnergiDriver {
     stopChargingAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: stop_charging');
+        this.logError('Unable to detect device on flow: stop_charging');
         return;
       }
       dev.log(`Stop Charging: ${args} - ${state}`);
@@ -167,7 +167,7 @@ export class ZappiDriver extends MyEnergiDriver {
     setChargeModeAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_charge_mode');
+        this.logError('Unable to detect device on flow: set_charge_mode');
         return;
       }
       dev.log(`Charge Mode: ${args.charge_mode_txt}`);
@@ -179,7 +179,7 @@ export class ZappiDriver extends MyEnergiDriver {
     selectChargeModeAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: select_charge_mode');
+        this.logError('Unable to detect device on flow: select_charge_mode');
         return;
       }
       dev.log(`Charge Mode: ${args.charge_mode_selector}`);
@@ -191,7 +191,7 @@ export class ZappiDriver extends MyEnergiDriver {
     setBoostModeAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_boost_mode');
+        this.logError('Unable to detect device on flow: set_boost_mode');
         return;
       }
       dev.log(`Boost Mode: ${args.boost_mode_txt}, Boost Mode: ${args.boost_mode_kwh}, Boost Mode: ${args.boost_mode_complete_time}`);
@@ -206,7 +206,7 @@ export class ZappiDriver extends MyEnergiDriver {
     setPhaseSettingAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_phase_setting');
+        this.logError('Unable to detect device on flow: set_phase_setting');
         return;
       }
       dev.log(`Phase Setting: ${args.phase_setting}`);
@@ -218,7 +218,7 @@ export class ZappiDriver extends MyEnergiDriver {
     setMinimumGreenLevelAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_minimum_green_level');
+        this.logError('Unable to detect device on flow: set_minimum_green_level');
         return;
       }
       dev.log(`Minimum Green Level: ${args.minimum_green_level}`);
@@ -230,7 +230,7 @@ export class ZappiDriver extends MyEnergiDriver {
     setSingleChargeAction.registerRunListener(async (args) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_single_charge');
+        this.logError('Unable to detect device on flow: set_single_charge');
         return;
       }
       dev.log(`Single charge: ${args.kwh} kWh ${args.day} between ${args.from_time} and ${args.to_time}`);
@@ -252,7 +252,7 @@ export class ZappiDriver extends MyEnergiDriver {
     removeSingleChargeAction.registerRunListener(async (args) => {
       const dev: ZappiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: remove_single_charge');
+        this.logError('Unable to detect device on flow: remove_single_charge');
         return;
       }
       await dev.removeSingleCharge();
@@ -263,49 +263,49 @@ export class ZappiDriver extends MyEnergiDriver {
     this._chargingStarted
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerChargingStartedFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerChargingStoppedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._chargingStopped
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerChargingStoppedFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerChargeModeFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._chargeModeChanged
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerChargeModeFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerChargerStatusFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._chargerStatusChanged
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerChargerStatusFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerBoostModeFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._boostModeChanged
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerBoostModeFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerEvConnectedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._evConnected
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerEvConnectedFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
   public triggerEvDisconnectedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
     this._evDisconnected
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerEvDisconnectedFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
    

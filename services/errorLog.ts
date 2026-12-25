@@ -66,16 +66,3 @@ function scrubText(text: string, secrets: RegExp[]): string {
         .replace(/\b(?=[\w+/=-]*\d)(?=[\w+/=-]*[a-z])[\w+/=-]{16,}/gi, '(hidden)')
         .slice(0, MAX_LENGTH);
 }
-
-/**
- * Also keep what an app, driver or device logs as an error.
- * @param target The object whose error method is wrapped
- * @param record Receives the arguments of each error
- */
-export function captureErrors(target: { error: (...args: unknown[]) => void }, record: (args: unknown[]) => void): void {
-    const log = target.error;
-    target.error = (...args: unknown[]) => {
-        log.apply(target, args);
-        record(args);
-    };
-}

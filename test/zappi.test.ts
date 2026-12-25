@@ -216,7 +216,7 @@ describe('Zappi action cards', () => {
 
     it('keeps what a device logs as an error', async () => {
         const { device } = await start();
-        device.error('something', new Error('broke'));
+        device.logError('something', new Error('broke'));
         assert.equal(fake.errorLog.anonymized([])[0].message, 'something Error: broke');
         assert.equal(device.errors.length, 1);
     });
