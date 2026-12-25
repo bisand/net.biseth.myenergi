@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
 import './support/homey';
+import { anonymizeStatus } from '../services/diagnostics';
 import { flush, useFakeClock } from './support/harness';
 import type { MyEnergiApp } from '../app';
 
@@ -238,6 +239,16 @@ describe('diagnostics report', () => {
         app.manifest = { version: '1.2.3' };
         const report = await app.getDiagnostics();
         assert.deepEqual(report.hubs[0].status, []);
+    });
+});
+
+describe('diagnostics text fields', () => {
+    it('keeps the codes myenergi uses, but not free text in the same fields', () => {
+        const codes = { deviceClass: 'ZAPPI', productCode: '3560', phaseSetting: 'AUTO', g100LockoutState: 'NONE' };
+        assert.deepEqual(anonymizeStatus(codes, new Set()), codes);
+        const other = { deviceClass: 'Anna Smith', productCode: '10000001', phaseSetting: 'a@example.com', g100LockoutState: 'x'.repeat(30) };
+        assert.deepEqual(anonymizeStatus(other, new Set()),
+            { deviceClass: '(hidden)', productCode: '(hidden)', phaseSetting: '(hidden)', g100LockoutState: '(hidden)' });
     });
 });
 

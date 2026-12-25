@@ -3,6 +3,10 @@
 
 const HIDDEN = '(hidden)';
 
+// A short code word or number, as myenergi uses for types and states. Not a
+// sentence, an email address or a serial number with its usual eight digits.
+const CODE = /^(?!.*\d{6})[\w-]{1,24}$/;
+
 // Text is only kept for these fields. Text in any other field, including one
 // that myenergi adds later, is hidden.
 const SAFE_TEXT: { [field: string]: RegExp } = {
@@ -11,7 +15,10 @@ const SAFE_TEXT: { [field: string]: RegExp } = {
     fwv: /^[\dA-Z.]+$/,
     pst: /^[A-F]\d?$/,
     lmo: /^[A-Z_]+$/,
-    phaseSetting: /^(auto|\d)$/,
+    phaseSetting: CODE,
+    deviceClass: CODE,
+    productCode: CODE,
+    g100LockoutState: CODE,
     ectt1: /^(AC Battery|Generation|Generation & Battery|Grid|Internal Load|Monitor|None|Storage)$/,
     ht1: /^(Tank \d|Radiator|Underfloor|Pool|None)$/,
     asn: /^[\w-]+\.myenergi\.net$/,
