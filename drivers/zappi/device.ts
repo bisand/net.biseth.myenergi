@@ -114,7 +114,7 @@ export class ZappiDevice extends MyEnergiDevice {
         await this.setClass('evcharger');
         this.log(`Migrated device class to 'evcharger'`);
       } catch (err) {
-        this.error(`Failed to set device class to 'evcharger':`, err);
+        this.logError(`Failed to set device class to 'evcharger':`, err);
       }
     }
   }
@@ -132,7 +132,7 @@ export class ZappiDevice extends MyEnergiDevice {
     const driverManifestEnergyObj = this.driver?.manifest.energy;
     if (driverManifestEnergyObj && Object.keys(energyConfig).length !== Object.keys(driverManifestEnergyObj).length) {
       this.log('updating ENERGY object to', driverManifestEnergyObj);
-      this.setEnergy(driverManifestEnergyObj).catch(this.error);
+      this.setEnergy(driverManifestEnergyObj).catch(this.logError);
     }
 
     // Make sure capabilities are up to date.
@@ -151,7 +151,7 @@ export class ZappiDevice extends MyEnergiDevice {
         }
       }
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
     this.startDataUpdates();
 
@@ -171,7 +171,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this.setCapabilityValue('meter_power', 0);
     });
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.reloadCapabilities().catch(this.error);
+      this.reloadCapabilities().catch(this.logError);
     });
 
     this.log(`ZappiDevice ${this.deviceId} has been initialized`);
@@ -185,42 +185,42 @@ export class ZappiDevice extends MyEnergiDevice {
    * Set capability values from collected values.
    */
   private setCapabilityValues(): void {
-    this.updateCapability('onoff', this._chargeMode !== ZappiChargeMode.Off).catch(this.error);
-    this.updateCapability('charge_mode', `${this._chargeMode}`).catch(this.error);
-    this.updateCapability('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.error);
-    this.updateCapability('charge_mode_selector', `${this._chargeMode}`).catch(this.error);
-    this.updateCapability('charger_status', `${this._chargerStatus}`).catch(this.error);
-    this.updateCapability('charger_status_txt', `${this.getChargerStatusText(this._chargerStatus, this._deviceState)}`).catch(this.error);
-    this.updateCapability('measure_power', this._chargingPower ? this._chargingPower : 0).catch(this.error);
-    this.updateCapability('measure_voltage', this._chargingVoltage ? this._chargingVoltage : 0).catch(this.error);
-    this.updateCapability('measure_current', this._chargingCurrent ? this._chargingCurrent : 0).catch(this.error);
-    this.updateCapability('charge_session_consumption', this._chargeAdded ? this._chargeAdded : 0).catch(this.error);
-    this.updateCapability('measure_frequency', this._frequency ? this._frequency : 0).catch(this.error);
-    this.updateCapability('minimum_green_level', this._minimumGreenLevel).catch(this.error);
-    this.updateCapability('set_minimum_green_level', this._minimumGreenLevel).catch(this.error);
-    this.updateCapability('zappi_boost_mode', `${this.getBoostModeText(this._boostMode)}`).catch(this.error);
-    this.updateCapability('zappi_boost_kwh', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwh : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwh : 0))).catch(this.error);
-    this.updateCapability('zappi_boost_kwh_remaining', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwhRemaining : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwhRemaining : 0))).catch(this.error);
-    this.updateCapability('zappi_boost_time', `${this._boostSmartTime}`).catch(this.error);
-    this.updateCapability('ev_connected', this._chargerStatus !== ZappiStatus.EvDisconnected).catch(this.error);
-    this.updateCapability('charger_locked', this._chargerLocked).catch(this.error);
+    this.updateCapability('onoff', this._chargeMode !== ZappiChargeMode.Off).catch(this.logError);
+    this.updateCapability('charge_mode', `${this._chargeMode}`).catch(this.logError);
+    this.updateCapability('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.logError);
+    this.updateCapability('charge_mode_selector', `${this._chargeMode}`).catch(this.logError);
+    this.updateCapability('charger_status', `${this._chargerStatus}`).catch(this.logError);
+    this.updateCapability('charger_status_txt', `${this.getChargerStatusText(this._chargerStatus, this._deviceState)}`).catch(this.logError);
+    this.updateCapability('measure_power', this._chargingPower ? this._chargingPower : 0).catch(this.logError);
+    this.updateCapability('measure_voltage', this._chargingVoltage ? this._chargingVoltage : 0).catch(this.logError);
+    this.updateCapability('measure_current', this._chargingCurrent ? this._chargingCurrent : 0).catch(this.logError);
+    this.updateCapability('charge_session_consumption', this._chargeAdded ? this._chargeAdded : 0).catch(this.logError);
+    this.updateCapability('measure_frequency', this._frequency ? this._frequency : 0).catch(this.logError);
+    this.updateCapability('minimum_green_level', this._minimumGreenLevel).catch(this.logError);
+    this.updateCapability('set_minimum_green_level', this._minimumGreenLevel).catch(this.logError);
+    this.updateCapability('zappi_boost_mode', `${this.getBoostModeText(this._boostMode)}`).catch(this.logError);
+    this.updateCapability('zappi_boost_kwh', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwh : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwh : 0))).catch(this.logError);
+    this.updateCapability('zappi_boost_kwh_remaining', (this._boostMode === ZappiBoostMode.Manual ? this._boostManualKwhRemaining : (this._boostMode === ZappiBoostMode.Smart ? this._boostSmartKwhRemaining : 0))).catch(this.logError);
+    this.updateCapability('zappi_boost_time', `${this._boostSmartTime}`).catch(this.logError);
+    this.updateCapability('ev_connected', this._chargerStatus !== ZappiStatus.EvDisconnected).catch(this.logError);
+    this.updateCapability('charger_locked', this._chargerLocked).catch(this.logError);
     if (this._phaseSetting !== null) {
-      this.updateCapability('zappi_phase_setting', `${this._phaseSetting}`).catch(this.error);
+      this.updateCapability('zappi_phase_setting', `${this._phaseSetting}`).catch(this.logError);
     }
-    this.updateCapability('measure_power_house', this._housePower).catch(this.error);
+    this.updateCapability('measure_power_house', this._housePower).catch(this.logError);
     for (let i = 0; i < 6; i++) {
-      this.updateCapability(`ct${i + 1}_type`, this._ctTypes[i]).catch(this.error);
-      this.updateCapability(`measure_power_ct${i + 1}`, this._ctPowers[i]).catch(this.error);
+      this.updateCapability(`ct${i + 1}_type`, this._ctTypes[i]).catch(this.logError);
+      this.updateCapability(`measure_power_ct${i + 1}`, this._ctPowers[i]).catch(this.logError);
     }
     const evChargerChargingState = this.getEvChargerChargingState();
-    this.updateCapability('evcharger_charging_state', evChargerChargingState).catch(this.error);
-    this.updateCapability('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.error);
+    this.updateCapability('evcharger_charging_state', evChargerChargingState).catch(this.logError);
+    this.updateCapability('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.logError);
 
     const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.getCapabilityValue('meter_power'), this.maxEnergyGapSeconds);
     this._lastChargingPower = this._chargingPower;
     this._lastEnergyCalculation = new Date();
 
-    this.updateCapability('meter_power', meter_power).catch(this.error);
+    this.updateCapability('meter_power', meter_power).catch(this.logError);
   }
 
   /**
@@ -265,7 +265,7 @@ export class ZappiDevice extends MyEnergiDevice {
       return `${hours}${minutes}`;
 
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
     return '0000';
   }
@@ -355,7 +355,7 @@ export class ZappiDevice extends MyEnergiDevice {
       // the next data update instead of crashing.
       this.setSettings(tmpSettings).catch((error: unknown) => {
         this._powerCalculationModeSetToAuto = true;
-        this.error(error);
+        this.logError(error);
       });
     }
 
@@ -410,7 +410,7 @@ export class ZappiDevice extends MyEnergiDevice {
       } else {
         (this.driver as ZappiDriver).triggerChargingStoppedFlow(this, {}, {});
       }
-    }).catch(this.error);
+    }).catch(this.logError);
   }
 
   /**
@@ -424,7 +424,7 @@ export class ZappiDevice extends MyEnergiDevice {
       return;
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargeModeFlow(this, {}, {});
-    }).catch(this.error);
+    }).catch(this.logError);
   }
 
   /**
@@ -438,7 +438,7 @@ export class ZappiDevice extends MyEnergiDevice {
       return;
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerBoostModeFlow(this, {}, {});
-    }).catch(this.error);
+    }).catch(this.logError);
   }
 
   /**
@@ -509,11 +509,11 @@ export class ZappiDevice extends MyEnergiDevice {
             this.calculateValues(zappi);
             this.setCapabilityValues();
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         }
       });
-      this.updateChargedToday().catch(this.error);
+      this.updateChargedToday().catch(this.logError);
     }
   }
 
@@ -555,7 +555,7 @@ export class ZappiDevice extends MyEnergiDevice {
         await this.updateCapability('charge_energy_today', 0);
       }
     } catch (error) {
-      this.error(`Updating charged today failed:\n${error}`);
+      this.logError(`Updating charged today failed:\n${error}`);
     }
   }
 
@@ -585,7 +585,7 @@ export class ZappiDevice extends MyEnergiDevice {
     try {
       await this.sendChargeMode(isOn ? this._lastOnState : ZappiChargeMode.Off);
     } catch (error) {
-      this.error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed:\n${error}`);
+      this.logError(`Switching the Zappi ${isOn ? 'on' : 'off'} failed:\n${error}`);
       throw new Error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
     }
     this.log(`Zappi was switched ${isOn ? 'on' : 'off'}`);
@@ -604,7 +604,7 @@ export class ZappiDevice extends MyEnergiDevice {
       }
       this.log('Zappi was unlocked');
     } catch (error) {
-      this.error(`Unlocking the Zappi failed:\n${error}`);
+      this.logError(`Unlocking the Zappi failed:\n${error}`);
       throw new Error('Unlocking the Zappi failed.', { cause: error });
     }
   }
@@ -668,7 +668,7 @@ export class ZappiDevice extends MyEnergiDevice {
       });
       this.log(`Single charge set: ${kWh} kWh ${day} between ${fromTime} and ${toTime}`);
     } catch (error) {
-      this.error(`Setting the single charge failed:\n${error}`);
+      this.logError(`Setting the single charge failed:\n${error}`);
       throw new Error(this.getSingleChargeErrorMessage(error, 'Setting the single charge failed.'), { cause: error });
     }
   }
@@ -681,7 +681,7 @@ export class ZappiDevice extends MyEnergiDevice {
       await this.accountClient.removeZappiSingleCharges(await this.getAccountDeviceId(), SINGLE_CHARGE_NAME);
       this.log('Single charge removed');
     } catch (error) {
-      this.error(`Removing the single charge failed:\n${error}`);
+      this.logError(`Removing the single charge failed:\n${error}`);
       throw new Error(this.getSingleChargeErrorMessage(error, 'Removing the single charge failed.'), { cause: error });
     }
   }
@@ -703,11 +703,11 @@ export class ZappiDevice extends MyEnergiDevice {
       if (result.mgl !== value) {
         throw new Error(JSON.stringify(result));
       }
-      this.setCapabilityValue('minimum_green_level', value).catch(this.error);
-      this.setCapabilityValue('set_minimum_green_level', value).catch(this.error);
+      this.setCapabilityValue('minimum_green_level', value).catch(this.logError);
+      this.setCapabilityValue('set_minimum_green_level', value).catch(this.logError);
       this._minimumGreenLevel = value;
     } catch (error) {
-      this.error(`Setting minimum green level to ${value} failed:\n${error}`);
+      this.logError(`Setting minimum green level to ${value} failed:\n${error}`);
       throw new Error('Setting the minimum green level failed.', { cause: error });
     }
   }
@@ -730,10 +730,10 @@ export class ZappiDevice extends MyEnergiDevice {
         throw new Error(serverReason || JSON.stringify(result));
       }
       this._phaseSetting = phaseSettingText;
-      this.setCapabilityValue('zappi_phase_setting', `${phaseSettingText}`).catch(this.error);
+      this.setCapabilityValue('zappi_phase_setting', `${phaseSettingText}`).catch(this.logError);
       this.log(`Zappi phase setting changed to ${phaseSettingText}`);
     } catch (error) {
-      this.error(`Setting the Zappi phase setting to ${phaseSettingText} failed:\n${error}`);
+      this.logError(`Setting the Zappi phase setting to ${phaseSettingText} failed:\n${error}`);
       throw new Error(`Setting the phase setting failed${serverReason ? ` (${serverReason})` : ''}. Please check that your Zappi supports phase switching.`, { cause: error });
     }
   }
@@ -776,13 +776,13 @@ export class ZappiDevice extends MyEnergiDevice {
     try {
       await this.sendChargeMode(chargeMode);
     } catch (error) {
-      this.error(`Switching the Zappi charge mode ${this.getChargeModeText(chargeMode)} failed:\n${error}`);
+      this.logError(`Switching the Zappi charge mode ${this.getChargeModeText(chargeMode)} failed:\n${error}`);
       throw new Error('Setting the charge mode failed.', { cause: error });
     }
-    this.setCapabilityValue('onoff', chargeMode !== ZappiChargeMode.Off).catch(this.error);
-    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_selector', `${chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
+    this.setCapabilityValue('onoff', chargeMode !== ZappiChargeMode.Off).catch(this.logError);
+    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.logError);
+    this.setCapabilityValue('charge_mode_selector', `${chargeMode}`).catch(this.logError);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.logError);
     this.log(`Zappi changed charge mode ${this.getChargeModeText(chargeMode)}`);
   }
 
@@ -801,14 +801,14 @@ export class ZappiDevice extends MyEnergiDevice {
 
       this._boostMode = boostMode;
       this._lastBoostState = boostMode;
-      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.error);
-      this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.error);
-      this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.error);
+      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.logError);
+      this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.logError);
+      this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.logError);
       this._boostModeCommandedAt = Date.now();
       this.updateBoostMode(boostMode, true);
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
     } catch (error) {
-      this.error(`Switching the Zappi boost mode ${(this.getBoostModeText(boostMode))} failed:\n${error}`);
+      this.logError(`Switching the Zappi boost mode ${(this.getBoostModeText(boostMode))} failed:\n${error}`);
       throw new Error('Setting the boost mode failed.', { cause: error });
     }
   }
@@ -829,12 +829,12 @@ export class ZappiDevice extends MyEnergiDevice {
     try {
       await this.sendChargeMode(chargeMode);
     } catch (error) {
-      this.error(`Switching the Zappi charge mode ${value} failed:\n${error}`);
+      this.logError(`Switching the Zappi charge mode ${value} failed:\n${error}`);
       throw new Error('Setting the charge mode failed.', { cause: error });
     }
-    this.setCapabilityValue('onoff', isOn).catch(this.error);
-    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.error);
+    this.setCapabilityValue('onoff', isOn).catch(this.logError);
+    this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.logError);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(chargeMode)}`).catch(this.logError);
   }
 
   /**
@@ -845,9 +845,9 @@ export class ZappiDevice extends MyEnergiDevice {
   private async onCapabilityOnoff(value: boolean, opts: unknown): Promise<void> {
     this.log(`onoff: ${value} - ${opts}`);
     await this.setChargerState(value);
-    this.setCapabilityValue('charge_mode', `${this._chargeMode}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.error);
-    this.setCapabilityValue('charge_mode_selector', `${this._chargeMode}`).catch(this.error);
+    this.setCapabilityValue('charge_mode', `${this._chargeMode}`).catch(this.logError);
+    this.setCapabilityValue('charge_mode_txt', `${this.getChargeModeText(this._chargeMode)}`).catch(this.logError);
+    this.setCapabilityValue('charge_mode_selector', `${this._chargeMode}`).catch(this.logError);
   }
 
   /**
@@ -1020,7 +1020,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this._settings.powerCalculationMode = newSettings.powerCalculationMode;
       if (newSettings.powerCalculationMode === "automatic") {
         this._powerCalculationModeSetToAuto = true;
-        const zappi = await this.myenergiClient?.getStatusZappi(this.deviceId).catch(this.error);
+        const zappi = await this.myenergiClient?.getStatusZappi(this.deviceId).catch(this.logError);
         if (zappi) {
           this.log(zappi);
           this._settings.includeCT1 = zappi.ectt1 === 'Internal Load';
@@ -1048,13 +1048,13 @@ export class ZappiDevice extends MyEnergiDevice {
       this._settings.totalEnergyOffset = 0;
       // Reset the total energy offset after one second
       this._settingsTimeoutHandle = setTimeout(() => {
-        this.setSettings({ totalEnergyOffset: 0 }).catch(this.error);
+        this.setSettings({ totalEnergyOffset: 0 }).catch(this.logError);
         clearTimeout(this._settingsTimeoutHandle);
       }, 1000);
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.logError);
     }
   }
 

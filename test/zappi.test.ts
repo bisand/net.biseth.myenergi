@@ -209,6 +209,25 @@ describe('Zappi action cards', () => {
         fake.hub.answers.setZappiChargeMode = () => ({ status: -1 });
         await assert.rejects(fake.flow.getActionCard('stop_charging').run({ device }), /failed/);
         assert.equal(device.chargeMode, 2);
+        const errors = fake.errorLog.anonymized([]);
+        assert.equal(errors.length, 1);
+        assert.equal(errors[0].source, 'zappi');
+        assert.match(errors[0].message, /failed:\nError: \{"status":-1\}/);
+    });
+
+    it('leaves the name out of a failed rename', async () => {
+        const { device } = await start();
+        fake.hub.answers.setAppKey = () => [];
+        await device.onRenamed('Anna Smith');
+        const [logged] = fake.errorLog.anonymized([]);
+        assert.equal(logged.message, 'Failed to rename ZappiDevice at myenergi');
+    });
+
+    it('keeps what a device logs as an error', async () => {
+        const { device } = await start();
+        device.logError('something', new Error('broke'));
+        assert.equal(fake.errorLog.anonymized([])[0].message, 'something Error: broke');
+        assert.equal(device.errors.length, 1);
     });
 
     it('sets a boost, with the time rounded to 15 minutes', async () => {

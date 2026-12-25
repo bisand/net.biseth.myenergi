@@ -48,12 +48,12 @@ export function planCapabilityChanges(current: string[], wanted: string[], order
  * Bring the capabilities of a device up to date. Capabilities that stay keep
  * their values, flows and history.
  */
-export async function syncCapabilities(device: Device, wanted: string[], options: CapabilitySyncOptions): Promise<void> {
+export async function syncCapabilities(device: Device & { logError: (...args: unknown[]) => void }, wanted: string[], options: CapabilitySyncOptions): Promise<void> {
   const { remove, add } = planCapabilityChanges(device.getCapabilities(), wanted, options.ordered, options.ignored);
   if (!remove.length && !add.length)
     return;
 
-  await device.setUnavailable(options.message).catch(device.error);
+  await device.setUnavailable(options.message).catch(device.logError);
   const values: { [capability: string]: unknown } = {};
   for (const cap of remove) {
     try {
@@ -61,7 +61,7 @@ export async function syncCapabilities(device: Device, wanted: string[], options
       await device.removeCapability(cap);
       device.log(`*** ${cap} - Removed`);
     } catch (error) {
-      device.error(error);
+      device.logError(error);
     }
   }
   for (const cap of add) {
@@ -73,8 +73,8 @@ export async function syncCapabilities(device: Device, wanted: string[], options
         await device.setCapabilityValue(cap, values[cap]);
       device.log(`*** ${cap} - Added`);
     } catch (error) {
-      device.error(error);
+      device.logError(error);
     }
   }
-  await device.setAvailable().catch(device.error);
+  await device.setAvailable().catch(device.logError);
 }
