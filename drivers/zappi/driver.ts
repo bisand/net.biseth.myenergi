@@ -81,6 +81,7 @@ export class ZappiDriver extends MyEnergiDriver {
         this.logError('Unable to detect device on flow: is_charging');
         return;
       }
+      dev.requireStatus();
       dev.log(`Is Charging: ${args} - ${state}`);
       const statusText = dev.getChargerStatusText(dev.chargerStatus, dev.deviceState);
       const charging = statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting; // true or false
@@ -94,6 +95,7 @@ export class ZappiDriver extends MyEnergiDriver {
         this.logError('Unable to detect device on flow: ev_is_connected');
         return;
       }
+      dev.requireStatus();
       dev.log(`EV Is Connected: ${args} - ${state}`);
       return dev.chargerStatus !== ZappiStatus.EvDisconnected;
     });
@@ -105,6 +107,7 @@ export class ZappiDriver extends MyEnergiDriver {
         this.logError('Unable to detect device on flow: charger_is_locked');
         return;
       }
+      dev.requireStatus();
       dev.log(`Charger Is Locked: ${args} - ${state}`);
       return dev.chargerLocked;
     });
@@ -127,6 +130,7 @@ export class ZappiDriver extends MyEnergiDriver {
         this.logError('Unable to detect device on flow: charge_mode_is');
         return;
       }
+      dev.requireStatus();
       dev.log(`Charge Mode Is: ${args.charge_mode} - ${state}`);
       return dev.chargeMode === dev.getChargeMode(args.charge_mode);
     });

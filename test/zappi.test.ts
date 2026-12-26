@@ -239,6 +239,17 @@ describe('Zappi trigger cards', () => {
 });
 
 describe('Zappi condition cards', () => {
+    it('give an error until the hub has answered', async () => {
+        const { device } = await start({ status: undefined });
+        const cards: [string, object][] = [
+            ['is_charging', {}], ['ev_is_connected', {}], ['charger_is_locked', {}], ['charge_mode_is', { charge_mode: 'FAST' }],
+        ];
+        for (const [id, args] of cards)
+            await assert.rejects(async () => fake.flow.getConditionCard(id).run({ device, ...args }), /No data from myenergi yet/, id);
+        await fake.publish('zappi', status());
+        assert.equal(await fake.flow.getConditionCard('ev_is_connected').run({ device }), true);
+    });
+
     const check = async (id: string, args: object = {}) => {
         const { device } = await start(args);
         return (more: object = {}) => fake.flow.getConditionCard(id).run({ device, ...more });
