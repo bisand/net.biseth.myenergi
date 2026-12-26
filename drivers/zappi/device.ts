@@ -142,15 +142,14 @@ export class ZappiDevice extends MyEnergiDevice {
 
     this._settings = this.getSettings();
     this.identify();
+    this._lastOnState = this.getStoreValue('lastOnState') ?? this._lastOnState;
 
     try {
       // Collect data.
       const zappi = await this.readStatus<Zappi>();
       if (zappi) {
         this.calculateValues(zappi, true); // P=U*I -> I=P/U
-        if (this._chargeMode !== ZappiChargeMode.Off) {
-          this._lastOnState = this._chargeMode;
-        }
+        this.rememberOnState(this._chargeMode);
       }
     } catch (error) {
       this.logError(error);
@@ -507,9 +506,7 @@ export class ZappiDevice extends MyEnergiDevice {
       data.forEach((zappi: ZappiData) => {
         if (zappi && zappi.sno === this.deviceId) {
           try {
-            if (zappi.zmo !== ZappiChargeMode.Off) {
-              this._lastOnState = zappi.zmo;
-            }
+            this.rememberOnState(zappi.zmo);
             // The first reading is not a change, so it starts no flows.
             this.calculateValues(zappi, !this._hasStatus);
             this.setCapabilityValues();
@@ -565,6 +562,19 @@ export class ZappiDevice extends MyEnergiDevice {
   }
 
   /**
+   * Remember the charge mode to use when the Zappi is turned on again. It is
+   * stored, so that a restart does not fall back to Fast, which can take power
+   * from the grid.
+   */
+  private rememberOnState(chargeMode: ZappiChargeMode): void {
+    if (chargeMode === ZappiChargeMode.Off)
+      return;
+    this._lastOnState = chargeMode;
+    if (this.getStoreValue('lastOnState') !== chargeMode)
+      this.setStoreValue('lastOnState', chargeMode).catch(this.logError);
+  }
+
+  /**
    * Send a charge mode to the Zappi. The device only remembers the mode once
    * myenergi has accepted it.
    * @param chargeMode @type ZappiChargeMode
@@ -575,9 +585,7 @@ export class ZappiDevice extends MyEnergiDevice {
       throw new Error(JSON.stringify(result));
     }
     this._chargeMode = chargeMode;
-    if (chargeMode !== ZappiChargeMode.Off) {
-      this._lastOnState = chargeMode;
-    }
+    this.rememberOnState(chargeMode);
     this._chargeModeCommandedAt = Date.now();
     this.updateChargeMode(chargeMode, true);
   }
