@@ -128,6 +128,22 @@ describe('Zappi energy', () => {
     });
 });
 
+describe('Zappi charge mode memory', () => {
+    const lastCommand = () => fake.hub.callsTo('setZappiChargeMode').at(-1);
+
+    it('turns on in the last mode also after a restart', async () => {
+        const first = await start({ status: status({ zmo: 3 }) });
+        const saved = first.device.getStoreValue('lastOnState');
+        fake = createHomey();
+        const { device } = await start({
+            status: status({ zmo: 4 }),
+            beforeInit: restarted => restarted.store.lastOnState = saved,
+        });
+        await device.setChargerState(true);
+        assert.deepEqual(lastCommand(), [SERIAL, 3]);
+    });
+});
+
 describe('Zappi trigger cards', () => {
     it('does not trigger for the state at start', async () => {
         await start({ status: status({ pst: 'C2', sta: 3 }) });
