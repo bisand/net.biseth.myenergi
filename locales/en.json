@@ -1,1 +1,28 @@
-{}
+{
+  "widget": {
+    "unavailable": "Unavailable",
+    "session": "This session",
+    "boost": "Boost: __done__ of __target__ kWh",
+    "until": "done by __time__",
+    "failed": "Could not read the Zappi.",
+    "modeFailed": "Could not change the charge mode.",
+    "noDevice": "Choose a Zappi in the widget settings.",
+    "status": {
+      "EV_DISCONNECTED": "Car disconnected",
+      "EV_CONNECTED": "Car connected",
+      "WAITING_FOR_EV": "Waiting for car",
+      "READY_TO_CHARGE": "Ready to charge",
+      "CHARGING": "Charging",
+      "BOOSTING": "Boosting",
+      "PAUSED": "Paused",
+      "CHARGE_COMPLETE": "Charge complete",
+      "FAULT": "Fault"
+    },
+    "mode": {
+      "FAST": "Fast",
+      "ECO": "Eco",
+      "ECO_PLUS": "Eco+",
+      "OFF": "Off"
+    }
+  }
+}

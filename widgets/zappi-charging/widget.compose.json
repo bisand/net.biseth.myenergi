@@ -1,0 +1,32 @@
+{
+  "name": {
+    "en": "Zappi charging",
+    "no": "Zappi-lading",
+    "nl": "Zappi laden",
+    "sv": "Zappi-laddning",
+    "de": "Zappi Laden"
+  },
+  "settings": [
+    {
+      "id": "zappi",
+      "type": "autocomplete",
+      "title": {
+        "en": "Zappi",
+        "no": "Zappi",
+        "nl": "Zappi",
+        "sv": "Zappi",
+        "de": "Zappi"
+      }
+    }
+  ],
+  "api": {
+    "getStatus": {
+      "method": "GET",
+      "path": "/"
+    },
+    "setMode": {
+      "method": "POST",
+      "path": "/mode"
+    }
+  }
+}
