@@ -88,9 +88,16 @@ class Loggable {
     public homey!: any;
 
     public log: (...message: unknown[]) => void = () => { };
-    public error = (...message: unknown[]): void => {
-        this.errors.push(message.length === 1 ? message[0] : message);
-    };
+    declare public readonly error: (...message: unknown[]) => void;
+
+    // Read-only, so that a test fails if the app replaces an SDK method.
+    constructor() {
+        Object.defineProperty(this, 'error', {
+            value: (...message: unknown[]): void => {
+                this.errors.push(message.length === 1 ? message[0] : message);
+            },
+        });
+    }
 }
 
 export class App extends Loggable { }

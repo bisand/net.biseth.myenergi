@@ -28,7 +28,7 @@ export class HarviDriver extends MyEnergiDriver {
     resetEnergyMeterAction.registerRunListener(async (args) => {
       const dev = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: reset_energy_meter_harvi');
+        this.logError('Unable to detect device on flow: reset_energy_meter_harvi');
         return;
       }
       dev.log('Resetting energy meter from flow');

@@ -4,6 +4,7 @@
  * services.
  */
 import { Device, FlowManager, readProjectJson } from './homey';
+import { ErrorLog } from '../../services/errorLog';
 import { MyEnergiFake } from '../../services/MyEnergiFake';
 import { MyEnergiAccountFake } from '../../services/MyEnergiAccountFake';
 
@@ -95,6 +96,7 @@ export function createHomey({ account = false } = {}) {
         clients: { [CLIENT_ID]: hub.client },
         accountClients: account ? { [CLIENT_ID]: accountService.client } : {},
         getMaxEnergyGapSeconds: () => 300,
+        errorLog: new ErrorLog(),
         getRecentStatus: async () => Object.entries(status).map(([type, devices]) => ({ [type]: devices })),
         registerDataUpdateCallback: (callback: (data: any) => void) => listeners.push(callback),
     };
@@ -111,6 +113,7 @@ export function createHomey({ account = false } = {}) {
         homey: { app, flow, dashboards, clock: { getTimezone: () => 'Europe/Stockholm' } },
         flow,
         widgetListeners,
+        errorLog: app.errorLog,
         hub,
         account: accountService,
         /** The status a device reads when it starts. */

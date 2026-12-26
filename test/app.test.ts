@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
 import './support/homey';
+import { ErrorLog } from '../services/errorLog';
+import { anonymizeStatus } from '../services/diagnostics';
 import { flush, useFakeClock } from './support/harness';
 import type { MyEnergiApp } from '../app';
 
@@ -197,6 +199,108 @@ describe('settings changes', () => {
         const [first, second] = Object.values(app.accountClients);
         assert.ok(first);
         assert.equal(first, second);
+    });
+});
+
+describe('diagnostics report', () => {
+    const STATUS = [
+        { zappi: [{ sno: 10000001, ectt1: 'Grid', ectt2: 'Anna\'s shed', ht1: 'Tank 1', grd: 500, pst: 'C2', note: 'secret', linked: 12345678 }] },
+        { asn: 's18.myenergi.net' },
+    ];
+
+    const VALUES = { charge_mode_txt: 'ECO+', ct1_type: 'Internal Load', meter_power: 12.5, ev_connected: true, heater_1_name: 'Anna', charger_status_txt: null };
+
+    it('holds the values but nothing that identifies the user', async () => {
+        settings.myenergiAccount = { email: 'a@example.com', password: 'pass-word' };
+        answer = async () => STATUS;
+        const app = await startApp();
+        app.manifest = { version: '1.2.3' };
+        app.homey.version = '13.0.0';
+        app.homey.platformVersion = 2;
+        app.homey.drivers.getDrivers = () => ({
+            zappi: {
+                getDevices: () => [{
+                    getStoreValue: () => CLIENT,
+                    getAvailable: () => true,
+                    getName: () => 'Garage charger',
+                    getData: () => ({ id: '10000001' }),
+                    getSettings: () => ({ siteName: 'Home', zappiSerial: '10000001', includeCT1: true, totalEnergyOffset: 5, powerCalculationMode: 'automatic' }),
+                    getCapabilities: () => Object.keys(VALUES),
+                    getCapabilityValue: (name: keyof typeof VALUES) => VALUES[name],
+                }],
+            },
+        });
+
+        app.logError(new Error('Home_12345678 failed: Garage charger, key, a@example.com pass-word'));
+
+        const report = await app.getDiagnostics();
+        assert.equal(report.errors[0].message, 'Error: (hidden) failed: (hidden), (hidden), (hidden) (hidden)');
+        assert.equal(report.appVersion, '1.2.3');
+        assert.deepEqual(report.hubs[0].status, [
+            { zappi: [{ sno: '(hidden)', ectt1: 'Grid', ectt2: '(hidden)', ht1: 'Tank 1', grd: 500, pst: 'C2', note: '(hidden)', linked: '(hidden)' }] },
+            { asn: 's18.myenergi.net' },
+        ]);
+        assert.equal(report.homeyPlatformVersion, 2);
+        assert.equal(report.hubs[0].lastAnswer, '2026-06-15T12:00:00.000Z');
+        assert.deepEqual(report.devices, [{
+            type: 'zappi',
+            hub: 1,
+            available: true,
+            settings: { includeCT1: true, totalEnergyOffset: 5, powerCalculationMode: 'automatic' },
+            values: { ...VALUES, heater_1_name: '(hidden)' },
+        }]);
+        assert.doesNotMatch(JSON.stringify(report), /12345678|10000001|\bkey\b|example|pass-word|Anna|secret|Garage/);
+    });
+
+    it('is made also when a hub gives no data', async () => {
+        answer = async () => { throw new Error('offline'); };
+        const app = await startApp();
+        app.manifest = { version: '1.2.3' };
+        const report = await app.getDiagnostics();
+        assert.deepEqual(report.hubs[0].status, []);
+        assert.equal(report.hubs[0].lastAnswer, null);
+    });
+});
+
+describe('diagnostics text fields', () => {
+    it('keeps the codes myenergi uses, but not free text in the same fields', () => {
+        const codes = { deviceClass: 'ZAPPI', productCode: '3560', phaseSetting: 'AUTO', g100LockoutState: 'NONE' };
+        assert.deepEqual(anonymizeStatus(codes, new Set()), codes);
+        const other = { deviceClass: 'Anna Smith', productCode: '10000001', phaseSetting: 'a@example.com', g100LockoutState: 'x'.repeat(30) };
+        assert.deepEqual(anonymizeStatus(other, new Set()),
+            { deviceClass: '(hidden)', productCode: '(hidden)', phaseSetting: '(hidden)', g100LockoutState: '(hidden)' });
+    });
+});
+
+describe('error log', () => {
+    it('names a hub without data by number, so that no name is left behind', async () => {
+        settings.myenergiHubs = [{ ...HUB, hubname: 'Anna Smith' }];
+        answer = async () => [];
+        const app = await startApp();
+        await poll();
+        await poll();
+        const [logged] = app.errorLog.anonymized([]);
+        assert.match(logged.message, /^No data from myenergi for hub 1 in 3 tries/);
+    });
+
+    it('keeps the latest 20, and counts a repeated error once', () => {
+        const log = new ErrorLog();
+        for (let i = 0; i < 25; i++)
+            log.add('app', [`error ${i}`]);
+        log.add('app', ['error 24']);
+        const errors = log.anonymized([]);
+        assert.equal(errors.length, 20);
+        assert.equal(errors[0].message, 'error 5');
+        assert.equal(errors[19].count, 2);
+    });
+
+    it('removes addresses, long numbers and keys that it was not told about', () => {
+        const log = new ErrorLog();
+        log.add('app', ['x@y.se https://s18.myenergi.net/cgi?a=1 10.0.0.12 87654321 AbCd1234EfGh5678IjKl', { status: -14 }]);
+        log.add('app', ['y'.repeat(500)]);
+        const [first, long] = log.anonymized([]);
+        assert.equal(first.message, '(email) (url) (address) (number) (hidden) {"status":-14}');
+        assert.equal(long.message.length, 200);
     });
 });
 

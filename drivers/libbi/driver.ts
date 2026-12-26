@@ -53,7 +53,7 @@ export class LibbiDriver extends MyEnergiDriver {
     setLibbiModeAction.registerRunListener(async (args, state) => {
       const dev: LibbiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_libbi_mode');
+        this.logError('Unable to detect device on flow: set_libbi_mode');
         return;
       }
       dev.log(`Libbi Mode: ${args.libbi_mode}`);
@@ -65,7 +65,7 @@ export class LibbiDriver extends MyEnergiDriver {
     setChargeFromGridAction.registerRunListener(async (args) => {
       const dev: LibbiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_libbi_charge_from_grid');
+        this.logError('Unable to detect device on flow: set_libbi_charge_from_grid');
         return;
       }
       dev.log(`Libbi charge from grid: ${args.charge_from_grid}`);
@@ -76,7 +76,7 @@ export class LibbiDriver extends MyEnergiDriver {
     setChargeTargetAction.registerRunListener(async (args) => {
       const dev: LibbiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_libbi_charge_target');
+        this.logError('Unable to detect device on flow: set_libbi_charge_target');
         return;
       }
       dev.log(`Libbi charge target: ${args.charge_target}`);
@@ -87,7 +87,7 @@ export class LibbiDriver extends MyEnergiDriver {
     setTariffAction.registerRunListener(async (args) => {
       const dev: LibbiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: set_libbi_cheap_tariff_periods');
+        this.logError('Unable to detect device on flow: set_libbi_cheap_tariff_periods');
         return;
       }
       await dev.setCheapTariffPeriods(args.periods, args.cheap_price, args.normal_price);
@@ -97,7 +97,7 @@ export class LibbiDriver extends MyEnergiDriver {
     chargeFromGridCondition.registerRunListener(async (args) => {
       const dev: LibbiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: libbi_charge_from_grid_enabled');
+        this.logError('Unable to detect device on flow: libbi_charge_from_grid_enabled');
         return;
       }
       return dev.isChargeFromGridEnabled();

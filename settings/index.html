@@ -154,6 +154,25 @@
             box-shadow: none !important;
         }
 
+        #app #report {
+            display: block !important;
+            width: 100% !important;
+            height: 220px !important;
+            margin: 10px 0 !important;
+            padding: 8px 10px !important;
+            border: 1px solid var(--line) !important;
+            border-radius: 10px !important;
+            background: var(--bg) !important;
+            color: var(--text) !important;
+            font: 12px/1.4 ui-monospace, Consolas, monospace !important;
+            white-space: pre !important;
+        }
+
+        #app #report[hidden],
+        #app #copyReport[hidden] {
+            display: none !important;
+        }
+
 
         #app .link {
             width: auto !important;
@@ -362,6 +381,22 @@
 
             <div id="saveStatus" class="notice"></div>
             <button id="saveHubs" class="primary" type="button">Save changes</button>
+
+            <div class="caption">Troubleshooting</div>
+            <div class="card">
+                <p class="hint">
+                    A diagnostics report helps to solve a problem. It holds the values myenergi sends for your
+                    devices, the values and calculation settings of your devices in Homey and the latest errors,
+                    without serial numbers, API keys, names or account details. Nothing is sent
+                    anywhere: read it through, copy the text and attach it to your bug report yourself.
+                    The values from your devices are from the hub's last answer (lastAnswer). The values from
+                    myenergi can be newer.
+                </p>
+                <button id="createReport" class="ghost" type="button">Create diagnostics report</button>
+                <textarea id="report" readonly hidden aria-label="Diagnostics report"></textarea>
+                <button id="copyReport" class="link" type="button" hidden>Copy report</button>
+                <div id="reportStatus" class="notice"></div>
+            </div>
         </form>
     </main>
 
@@ -776,6 +811,34 @@
                         setNotice(status, hubs.length ? 'Saved. You can now add your devices in Homey.' : 'Saved. No hubs are configured.', 'ok');
                     });
                 });
+            });
+
+            $('createReport').addEventListener('click', async () => {
+                const button = $('createReport');
+                setNotice($('reportStatus'), '');
+                button.disabled = true;
+                try {
+                    const report = await api('/diagnostics/', {});
+                    $('report').value = JSON.stringify(report, null, 2);
+                    $('report').hidden = false;
+                    $('copyReport').hidden = false;
+                } catch (error) {
+                    setNotice($('reportStatus'), 'Could not create the report. Please try again.', 'error');
+                }
+                button.disabled = false;
+            });
+
+            $('copyReport').addEventListener('click', async () => {
+                let copied = false;
+                try {
+                    await navigator.clipboard.writeText($('report').value);
+                    copied = true;
+                } catch (error) {
+                    // Not every Homey client allows the clipboard API.
+                    $('report').select();
+                    copied = !!document.execCommand && document.execCommand('copy');
+                }
+                setNotice($('reportStatus'), copied ? 'Copied.' : 'Could not copy. Mark the text and copy it by hand.', copied ? 'ok' : 'warning');
             });
 
             Homey.get('myenergiAccount', (err, account) => {

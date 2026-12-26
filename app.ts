@@ -9,6 +9,8 @@ import { MyEnergiHub } from './models/MyEnergiHub';
 import { Response } from './models/Result';
 import { MyEnergiAccountFake } from './services/MyEnergiAccountFake';
 import { MyEnergiFake } from './services/MyEnergiFake';
+import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
+import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
 import { resolveHubAccount, withTimeout } from './tools';
 
@@ -18,6 +20,8 @@ const POLL_TIMEOUT_MS = 30 * 1000;
 const STATUS_REUSE_MS = 30 * 1000;
 // The settings page saves several keys in a row. They give one restart.
 const RESTART_DELAY_MS = 500;
+// The settings page does not wait long for an answer.
+const DIAGNOSTICS_TIMEOUT_MS = 8 * 1000;
 const DEFAULT_POLL_SECONDS = 60;
 
 export class MyEnergiApp extends Homey.App {
@@ -37,6 +41,17 @@ export class MyEnergiApp extends Homey.App {
   public fakeClientId = '';
   // Failed status polls in a row, per client.
   private _failedPolls: { [clientId: string]: number } = {};
+  // When each client last got data.
+  private _lastAnswers: { [clientId: string]: number } = {};
+  // The latest errors, for the diagnostics report. Never stored.
+  public readonly errorLog = new ErrorLog();
+
+  /** Log an error and keep it for the diagnostics report. */
+  // The SDK's own error method is left as it is: replacing it stops the app.
+  public logError = (...args: unknown[]): void => {
+    this.error(...args);
+    this.errorLog.add('app', args);
+  };
   // Clients that are waiting for an answer to a status request.
   private _pollingClients = new Set<MyEnergi>();
 
@@ -82,7 +97,7 @@ export class MyEnergiApp extends Homey.App {
     this._schedulers = Object.keys(this.clients).map(clientId => {
       const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
       const poll = () => {
-        this.pollHub(clientId).catch(this.error);
+        this.pollHub(clientId).catch(this.logError);
       };
       this.log(`Fetching data for ${clientId} every ${interval / 1000} seconds.`);
       poll();
@@ -123,7 +138,7 @@ export class MyEnergiApp extends Homey.App {
     if (this._restartTimer)
       this.homey.clearTimeout(this._restartTimer);
     this._restartTimer = this.homey.setTimeout(() => {
-      this.initClients(this.homey.settings.get('myenergiHubs')).catch(this.error);
+      this.initClients(this.homey.settings.get('myenergiHubs')).catch(this.logError);
     }, RESTART_DELAY_MS);
   }
 
@@ -138,19 +153,22 @@ export class MyEnergiApp extends Homey.App {
     this._pollingClients.add(client);
     try {
       this.log(`Fetching data for ${clientId}`);
-      const data = await this.requestStatus(client).catch(this.error);
+      const data = await this.requestStatus(client).catch(this.logError);
       // The clients were replaced while waiting, so this answer is out of date.
       if (this.clients[clientId] !== client)
         return;
       // getStatusAll hides every failure (wrong serial or API key, no connection)
       // as an empty array. There is no data at all when the time limit is passed.
-      await this.updateHubAvailability(clientId, !!data && !(Array.isArray(data) && data.length === 0));
+      const ok = !!data && !(Array.isArray(data) && data.length === 0);
+      if (ok)
+        this._lastAnswers[clientId] = Date.now();
+      await this.updateHubAvailability(clientId, ok);
       if (data)
         this._dataUpdateCallbacks.forEach(callback => {
           try {
             callback(data);
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         });
     } finally {
@@ -169,10 +187,15 @@ export class MyEnergiApp extends Homey.App {
     this._failedPolls[clientId] = failures;
     if (ok ? previous < maxFailures : failures !== maxFailures)
       return;
-    if (ok)
+    if (ok) {
       this.log(`myenergi data for ${clientId} is back.`);
-    else
-      this.error(`No data from myenergi for ${clientId} in ${failures} tries. Check the hub serial number and API key.`);
+    } else {
+      const message = (hub: string) => `No data from myenergi for ${hub} in ${failures} tries. Check the hub serial number and API key.`;
+      this.error(message(clientId));
+      // The report gets the number of the hub, since its name would stay in
+      // the list after the hub is removed.
+      this.errorLog.add('app', [message(`hub ${Object.keys(this.clients).indexOf(clientId) + 1}`)]);
+    }
     for (const driver of Object.values(this.homey.drivers.getDrivers())) {
       for (const device of driver.getDevices()) {
         if (device.getStoreValue('myenergiClientId') !== clientId)
@@ -180,7 +203,7 @@ export class MyEnergiApp extends Homey.App {
         await (ok
           ? device.setAvailable()
           : device.setUnavailable('No data from myenergi. Check the hub serial number and API key in the app settings.')
-        ).catch(this.error);
+        ).catch(this.logError);
       }
     }
   }
@@ -203,7 +226,7 @@ export class MyEnergiApp extends Homey.App {
   private async checkCredential(apiBaseUrl: string, username: string, password: string): Promise<boolean> {
     try {
       const client = new MyEnergi(username, password, apiBaseUrl);
-      const data = await client.getStatusAll().catch(this.error);
+      const data = await client.getStatusAll().catch(this.logError);
       this.log(`Credential check: ${JSON.stringify(data)}`);
       // The API client returns an empty array when authentication fails,
       // while a successful request always contains at least one entry
@@ -269,11 +292,78 @@ export class MyEnergiApp extends Homey.App {
    *******************/
 
   /**
+   * A report for bug reports, without serial numbers, names, API keys or
+   * account details.
+   */
+  public async getDiagnostics() {
+    // Read before the report asks the hubs for their status.
+    const lastAnswers = { ...this._lastAnswers };
+    const hubs = await Promise.all(Object.entries(this.clients).map(async ([clientId, client]) => ({
+      clientId,
+      status: await withTimeout(this.getRecentStatus(client), DIAGNOSTICS_TIMEOUT_MS).catch(() => [] as unknown[]),
+    })));
+    const devices = Object.entries(this.homey.drivers.getDrivers())
+      .flatMap(([type, driver]) => driver.getDevices().map(device => ({ type, device })));
+
+    const serials = new Set<string>();
+    hubs.forEach(hub => {
+      serials.add(hub.clientId.slice(hub.clientId.lastIndexOf('_') + 1));
+      findSerialNumbers(hub.status, serials);
+    });
+    devices.forEach(({ device }) => {
+      const id = device.getData()?.id;
+      if (id)
+        serials.add(`${id}`);
+    });
+
+    // Everything that must not show up in an error text.
+    const secrets = new Set<string>(serials);
+    const account = this.homey.settings.get('myenergiAccount');
+    [account, ...(this.homey.settings.get('myenergiHubs') || [])].forEach(entry => {
+      Object.values(entry || {}).forEach(value => {
+        if (typeof value === 'string')
+          secrets.add(value);
+      });
+    });
+    Object.keys(this.clients).forEach(clientId => secrets.add(clientId).add(clientId.slice(0, clientId.lastIndexOf('_'))));
+    devices.forEach(({ device }) => {
+      secrets.add(device.getName());
+      secrets.add(`${device.getSettings().siteName || ''}`);
+    });
+
+    return {
+      created: new Date().toISOString(),
+      appVersion: this.manifest.version,
+      homeyVersion: this.homey.version,
+      homeyPlatform: this.homey.platform || 'local',
+      homeyPlatformVersion: this.homey.platformVersion || 1,
+      customApiBaseUrl: this._apiBaseUrl !== 'https://s18.myenergi.net',
+      hubs: hubs.map(({ clientId, status }, index) => ({
+        hub: index + 1,
+        pollSeconds: (this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000) / 1000,
+        failedPolls: this._failedPolls[clientId] || 0,
+        lastAnswer: lastAnswers[clientId] ? new Date(lastAnswers[clientId]).toISOString() : null,
+        accountSignIn: !!this.accountClients[clientId],
+        status: anonymizeStatus(status, serials),
+      })),
+      errors: this.errorLog.anonymized(secrets),
+      devices: devices.map(({ type, device }) => ({
+        type,
+        hub: hubs.findIndex(hub => hub.clientId === device.getStoreValue('myenergiClientId')) + 1 || null,
+        available: device.getAvailable(),
+        settings: anonymizeSettings(device.getSettings(), serials),
+        values: anonymizeValues(Object.fromEntries(device.getCapabilities()
+          .map((capability: string) => [capability, device.getCapabilityValue(capability)])), serials),
+      })),
+    };
+  }
+
+  /**
    * Validate credentials API call
    * @param body Credentials
    */
   public async validateCredentials(body: Credential): Promise<Response> {
-    const res = await this.checkCredential(this._apiBaseUrl, body.username, body.password).catch(this.error);
+    const res = await this.checkCredential(this._apiBaseUrl, body.username, body.password).catch(this.logError);
     return res ? { result: 'ok' } : { result: 'error' } as Response;
   }
 

@@ -60,7 +60,7 @@ class HarviDevice extends MyEnergiDevice {
         this.log(`Energy object set to`, energy);
       }
     } catch (error) {
-      this.error(`Failed to apply energy role '${deviceClass}':`, error);
+      this.logError(`Failed to apply energy role '${deviceClass}':`, error);
     }
   }
 
@@ -83,7 +83,7 @@ class HarviDevice extends MyEnergiDevice {
         this.calculateValues(harvi);
       }
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
 
     this.startDataUpdates();
@@ -95,7 +95,7 @@ class HarviDevice extends MyEnergiDevice {
 
     this.registerCapabilityListener('button.reset_meter', () => this.resetEnergyMeters());
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.reloadCapabilities().catch(this.error);
+      this.reloadCapabilities().catch(this.logError);
     });
 
     this.log('HarviDevice has been initialized');
@@ -169,20 +169,20 @@ class HarviDevice extends MyEnergiDevice {
       // the next data update instead of crashing.
       this.setSettings(tmpSettings).catch((error: unknown) => {
         this._powerCalculationModeSetToAuto = true;
-        this.error(error);
+        this.logError(error);
       });
     }
 
   }
 
   private setCapabilityValues() {
-    this.updateCapability('measure_power_ct1', this._ectp1 ? this._ectp1 : 0).catch(this.error);
-    this.updateCapability('measure_power_ct2', this._ectp2 ? this._ectp2 : 0).catch(this.error);
-    this.updateCapability('measure_power_ct3', this._ectp3 ? this._ectp3 : 0).catch(this.error);
-    this.updateCapability('ct1_type', this._ectt1).catch(this.error);
-    this.updateCapability('ct2_type', this._ectt2).catch(this.error);
-    this.updateCapability('ct3_type', this._ectt3).catch(this.error);
-    this.updateCapability('measure_power', this._power ? this._power : 0).catch(this.error);
+    this.updateCapability('measure_power_ct1', this._ectp1 ? this._ectp1 : 0).catch(this.logError);
+    this.updateCapability('measure_power_ct2', this._ectp2 ? this._ectp2 : 0).catch(this.logError);
+    this.updateCapability('measure_power_ct3', this._ectp3 ? this._ectp3 : 0).catch(this.logError);
+    this.updateCapability('ct1_type', this._ectt1).catch(this.logError);
+    this.updateCapability('ct2_type', this._ectt2).catch(this.logError);
+    this.updateCapability('ct3_type', this._ectt3).catch(this.logError);
+    this.updateCapability('measure_power', this._power ? this._power : 0).catch(this.logError);
 
     const maxGap = this.maxEnergyGapSeconds;
     const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, this.getCapabilityValue('meter_power'), maxGap);
@@ -194,14 +194,14 @@ class HarviDevice extends MyEnergiDevice {
       const { imported, exported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._power, maxGap);
       const currentImported = this.getCapabilityValue('meter_power.imported') || 0;
       const currentExported = this.getCapabilityValue('meter_power.exported') || 0;
-      this.updateCapability('meter_power.imported', currentImported + imported).catch(this.error);
-      this.updateCapability('meter_power.exported', currentExported + exported).catch(this.error);
+      this.updateCapability('meter_power.imported', currentImported + imported).catch(this.logError);
+      this.updateCapability('meter_power.exported', currentExported + exported).catch(this.logError);
     }
 
     this._lastPowerMeasurement = this._power;
     this._lastEnergyCalculation = new Date();
 
-    this.updateCapability('meter_power', meter_power).catch(this.error);
+    this.updateCapability('meter_power', meter_power).catch(this.logError);
   }
 
   protected dataUpdated(data: HarviData[]) {
@@ -213,7 +213,7 @@ class HarviDevice extends MyEnergiDevice {
             this.calculateValues(harvi);
             this.setCapabilityValues();
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         }
       });
@@ -252,7 +252,7 @@ class HarviDevice extends MyEnergiDevice {
       this._settings.powerCalculationMode = newSettings.powerCalculationMode;
       if (newSettings.powerCalculationMode === "automatic") {
         this._powerCalculationModeSetToAuto = true;
-        const harvi = await this.myenergiClient?.getStatusHarvi(this.deviceId).catch(this.error);
+        const harvi = await this.myenergiClient?.getStatusHarvi(this.deviceId).catch(this.logError);
         if (harvi) {
           this.log(harvi);
           this._settings.includeCT1 = harvi.ectt1 === 'Internal Load';
@@ -274,13 +274,13 @@ class HarviDevice extends MyEnergiDevice {
       this._settings.totalEnergyOffset = 0;
       // Reset the total energy offset after one second
       this._settingsTimeoutHandle = setTimeout(() => {
-        this.setSettings({ totalEnergyOffset: 0 }).catch(this.error);
+        this.setSettings({ totalEnergyOffset: 0 }).catch(this.logError);
         clearTimeout(this._settingsTimeoutHandle);
       }, 1000);
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.logError);
     }
   }
 

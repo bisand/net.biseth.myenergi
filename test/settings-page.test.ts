@@ -150,6 +150,15 @@ describe('settings page', () => {
         assert.match(page.get('.hub-sub').textContent, /did not accept/);
     });
 
+    it('shows a diagnostics report', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        page.answers['/diagnostics/'] = { appVersion: '1.2.3' };
+        assert.equal(page.get('#report').hidden, true);
+        await page.click('#createReport');
+        assert.equal(page.get('#report').hidden, false);
+        assert.match(page.get('#report').value, /"appVersion": "1.2.3"/);
+    });
+
     it('shows and hides the API key', async () => {
         const page = await openPage({ myenergiHubs: [HUB] });
         await page.click('.key-show');

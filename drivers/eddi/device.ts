@@ -61,7 +61,7 @@ export class EddiDevice extends MyEnergiDevice {
         this._lastHeaterStatus = this._heaterStatus;
       }
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
 
     this.startDataUpdates();
@@ -92,7 +92,7 @@ export class EddiDevice extends MyEnergiDevice {
       this.setCapabilityValue('meter_power_diverted', 0);
     });
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.reloadCapabilities().catch(this.error);
+      this.reloadCapabilities().catch(this.logError);
     });
 
     this.log('EddiDevice has been initialized');
@@ -144,7 +144,7 @@ export class EddiDevice extends MyEnergiDevice {
       // the next data update instead of crashing.
       this.setSettings(tmpSettings).catch((error: unknown) => {
         this._powerCalculationModeSetToAuto = true;
-        this.error(error);
+        this.logError(error);
       });
     }
   }
@@ -179,7 +179,7 @@ export class EddiDevice extends MyEnergiDevice {
         });
       }
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
   }
 
@@ -225,30 +225,30 @@ export class EddiDevice extends MyEnergiDevice {
 
     this.driver.ready().then(() => {
       (this.driver as EddiDriver).triggerTemperatureChangedFlow(this, tokens, state);
-    }).catch(this.error);
+    }).catch(this.logError);
   }
 
   private setCapabilityValues() {
-    this.updateCapability('onoff', this._onOff !== EddiMode.Off).catch(this.error);
-    this.updateCapability('measure_temperature.tp1', this._tp1).catch(this.error);
-    this.updateCapability('measure_temperature.tp2', this._tp2).catch(this.error);
-    this.updateCapability('heater_status', `${this._heaterStatus}`).catch(this.error);
-    this.updateCapability('heater_1_name', `${this._heater1Name}`).catch(this.error);
-    this.updateCapability('heater_2_name', `${this._heater2Name}`).catch(this.error);
-    this.updateCapability('measure_voltage', this._systemVoltage).catch(this.error);
-    this.updateCapability('measure_frequency', this._systemFrequency).catch(this.error);
-    this.updateCapability('ct1_type', this._ct1Type).catch(this.error);
-    this.updateCapability('ct2_type', this._ct2Type).catch(this.error);
-    this.updateCapability('ct3_type', this._ct3Type).catch(this.error);
-    this.updateCapability('measure_power_ct1', this._ct1Power).catch(this.error);
-    this.updateCapability('measure_power_ct2', this._ct2Power).catch(this.error);
-    this.updateCapability('measure_power_ct3', this._ct3Power).catch(this.error);
-    this.updateCapability('measure_current_ct1', this._ct1Current).catch(this.error);
-    this.updateCapability('measure_current_ct2', this._ct2Current).catch(this.error);
-    this.updateCapability('measure_current_ct3', this._ct3Current).catch(this.error);
-    this.updateCapability('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.error);
-    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.error);
-    this.updateCapability('measure_power_diverted', this._divertedPower).catch(this.error);
+    this.updateCapability('onoff', this._onOff !== EddiMode.Off).catch(this.logError);
+    this.updateCapability('measure_temperature.tp1', this._tp1).catch(this.logError);
+    this.updateCapability('measure_temperature.tp2', this._tp2).catch(this.logError);
+    this.updateCapability('heater_status', `${this._heaterStatus}`).catch(this.logError);
+    this.updateCapability('heater_1_name', `${this._heater1Name}`).catch(this.logError);
+    this.updateCapability('heater_2_name', `${this._heater2Name}`).catch(this.logError);
+    this.updateCapability('measure_voltage', this._systemVoltage).catch(this.logError);
+    this.updateCapability('measure_frequency', this._systemFrequency).catch(this.logError);
+    this.updateCapability('ct1_type', this._ct1Type).catch(this.logError);
+    this.updateCapability('ct2_type', this._ct2Type).catch(this.logError);
+    this.updateCapability('ct3_type', this._ct3Type).catch(this.logError);
+    this.updateCapability('measure_power_ct1', this._ct1Power).catch(this.logError);
+    this.updateCapability('measure_power_ct2', this._ct2Power).catch(this.logError);
+    this.updateCapability('measure_power_ct3', this._ct3Power).catch(this.logError);
+    this.updateCapability('measure_current_ct1', this._ct1Current).catch(this.logError);
+    this.updateCapability('measure_current_ct2', this._ct2Current).catch(this.logError);
+    this.updateCapability('measure_current_ct3', this._ct3Current).catch(this.logError);
+    this.updateCapability('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.logError);
+    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.logError);
+    this.updateCapability('measure_power_diverted', this._divertedPower).catch(this.logError);
 
     const maxGap = this.maxEnergyGapSeconds;
     const meter_power_prev = this.getCapabilityValue('meter_power');
@@ -269,11 +269,11 @@ export class EddiDevice extends MyEnergiDevice {
     this._lastDivertedPower = this._divertedPower;
     this._lastEnergyCalculation = new Date();
 
-    this.updateCapability('meter_power_ct1', meter_power_ct1_prev + meter_power_ct1).catch(this.error);
-    this.updateCapability('meter_power_ct2', meter_power_ct2_prev + meter_power_ct2).catch(this.error);
-    this.updateCapability('meter_power_ct3', meter_power_ct3_prev + meter_power_ct3).catch(this.error);
-    this.updateCapability('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.error);
-    this.updateCapability('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.error);
+    this.updateCapability('meter_power_ct1', meter_power_ct1_prev + meter_power_ct1).catch(this.logError);
+    this.updateCapability('meter_power_ct2', meter_power_ct2_prev + meter_power_ct2).catch(this.logError);
+    this.updateCapability('meter_power_ct3', meter_power_ct3_prev + meter_power_ct3).catch(this.logError);
+    this.updateCapability('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.logError);
+    this.updateCapability('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.logError);
 
     // Only CTs selected for the power calculation contribute to the total
     // energy (the per-CT meters above always accumulate for reference).
@@ -282,7 +282,7 @@ export class EddiDevice extends MyEnergiDevice {
       + (this.includeCT(this._ct2Type, this._settings.includeCT2) ? meter_power_ct2 : 0)
       + (this.includeCT(this._ct3Type, this._settings.includeCT3) ? meter_power_ct3 : 0)
       - meter_power_gen;
-    this.updateCapability('meter_power', meter_power_prev + meter_power_total).catch(this.error);
+    this.updateCapability('meter_power', meter_power_prev + meter_power_total).catch(this.logError);
   }
 
   protected dataUpdated(data: EddiData[]) {
@@ -295,7 +295,7 @@ export class EddiDevice extends MyEnergiDevice {
             this.calculateValues(eddi)
             this.setCapabilityValues();
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         }
       });
@@ -310,7 +310,7 @@ export class EddiDevice extends MyEnergiDevice {
       }
       this.log(`Eddi was switched ${isOn ? 'on' : 'off'}`);
     } catch (error) {
-      this.error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed:\n${error}`);
+      this.logError(`Switching the Eddi ${isOn ? 'on' : 'off'} failed:\n${error}`);
       throw new Error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
     }
   }
@@ -329,7 +329,7 @@ export class EddiDevice extends MyEnergiDevice {
       }
       this.log(`Eddi boost started on heater ${heater} for ${minutes} minutes`);
     } catch (error) {
-      this.error(`Starting boost on heater ${heater} failed:\n${error}`);
+      this.logError(`Starting boost on heater ${heater} failed:\n${error}`);
       throw new Error(`Starting the boost on heater ${heater} failed. Please check that the heater is connected and boostable.`, { cause: error });
     }
   }
@@ -347,7 +347,7 @@ export class EddiDevice extends MyEnergiDevice {
       }
       this.log(`Eddi boost stopped on heater ${heater}`);
     } catch (error) {
-      this.error(`Stopping boost on heater ${heater} failed:\n${error}`);
+      this.logError(`Stopping boost on heater ${heater} failed:\n${error}`);
       throw new Error(`Stopping the boost on heater ${heater} failed.`, { cause: error });
     }
   }
@@ -360,8 +360,8 @@ export class EddiDevice extends MyEnergiDevice {
   public async onCapabilityOnoff(value: boolean, opts: unknown) {
     this.log(`onoff: ${value} - ${opts}`);
     await this.setEddiMode(value);
-    this.setCapabilityValue('onoff', value).catch(this.error);
-    this.setCapabilityValue('heater_status', value ? `${this._lastHeaterStatus}` : `${EddiHeaterStatus.Stopped}`).catch(this.error);
+    this.setCapabilityValue('onoff', value).catch(this.logError);
+    this.setCapabilityValue('heater_status', value ? `${this._lastHeaterStatus}` : `${EddiHeaterStatus.Stopped}`).catch(this.logError);
   }
 
   /**
@@ -392,7 +392,7 @@ export class EddiDevice extends MyEnergiDevice {
       this._settings.powerCalculationMode = newSettings.powerCalculationMode;
       if (newSettings.powerCalculationMode === "automatic") {
         this._powerCalculationModeSetToAuto = true;
-        const eddi = await this.myenergiClient?.getStatusEddi(this.deviceId).catch(this.error);
+        const eddi = await this.myenergiClient?.getStatusEddi(this.deviceId).catch(this.logError);
         if (eddi) {
           this.log(eddi);
           this._settings.includeCT1 = eddi.ectt1 === 'Internal Load';
@@ -436,16 +436,16 @@ export class EddiDevice extends MyEnergiDevice {
     if (changedKeys.includes('energyRole')) {
       this._settings.energyRole = newSettings.energyRole;
       await this.applyEnergyRole();
-      this.setCapabilityValue('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.error);
+      this.setCapabilityValue('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.logError);
     }
     if (changedKeys.includes('siteName')) {
       this._settings.siteName = newSettings.siteName;
-      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.error);
+      await this.myenergiClient?.setAppKey("siteName", newSettings.siteName as string).catch(this.logError);
     }
 
     // Reset energy offset settings after one second to prevent potential conflicts.
     this._settingsTimeoutHandle = setTimeout(() => {
-      this.setSettings({ energyOffsetTotal: 0, energyOffsetCT1: 0, energyOffsetCT2: 0, energyOffsetCT3: 0, energyOffsetGenerated: 0 }).catch(this.error);
+      this.setSettings({ energyOffsetTotal: 0, energyOffsetCT1: 0, energyOffsetCT2: 0, energyOffsetCT3: 0, energyOffsetGenerated: 0 }).catch(this.logError);
       clearTimeout(this._settingsTimeoutHandle);
     }, 1000);
   }

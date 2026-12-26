@@ -53,7 +53,7 @@ export class EddiDriver extends MyEnergiDriver {
     resetEnergyMeterAction.registerRunListener(async (args) => {
       const dev = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: reset_energy_meter_eddi');
+        this.logError('Unable to detect device on flow: reset_energy_meter_eddi');
         return;
       }
       dev.log('Resetting energy meter from flow');
@@ -64,7 +64,7 @@ export class EddiDriver extends MyEnergiDriver {
     startBoostAction.registerRunListener(async (args) => {
       const dev: EddiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: start_eddi_boost');
+        this.logError('Unable to detect device on flow: start_eddi_boost');
         return;
       }
       // The card's duration is given in milliseconds and is optional.
@@ -77,7 +77,7 @@ export class EddiDriver extends MyEnergiDriver {
     stopBoostAction.registerRunListener(async (args) => {
       const dev: EddiDevice = args.device;
       if (!dev) {
-        this.error('Unable to detect device on flow: stop_eddi_boost');
+        this.logError('Unable to detect device on flow: stop_eddi_boost');
         return;
       }
       dev.log(`Stopping boost on heater ${args.heater} from flow`);
@@ -94,7 +94,7 @@ export class EddiDriver extends MyEnergiDriver {
     this._temperatureChanged
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerTemperatureChangedFlow: ${x}`))
-      .catch(this.error);
+      .catch(this.logError);
   }
 
    

@@ -69,15 +69,15 @@ export class LibbiDevice extends MyEnergiDevice {
     // itself over on first init. Homey Energy does not allow one device to
     // be both a home battery and a solar producer.
     if (this._isSolar && this.getClass() !== 'solarpanel') {
-      await this.setClass('solarpanel').catch(this.error);
-      await this.setEnergy({}).catch(this.error);
+      await this.setClass('solarpanel').catch(this.logError);
+      await this.setEnergy({}).catch(this.logError);
     }
 
     this.identify();
 
     // Make sure capabilities are up to date.
     await this.updateCapabilities();
-    await this.syncAccountCapabilities().catch(this.error);
+    await this.syncAccountCapabilities().catch(this.logError);
 
     try {
       const libbi = await this.readStatus<Libbi>();
@@ -86,27 +86,27 @@ export class LibbiDevice extends MyEnergiDevice {
         this.setCapabilityValues();
       }
     } catch (error) {
-      this.error(error);
+      this.logError(error);
     }
     this.startDataUpdates();
 
     if (this._isSolar) {
       this.registerCapabilityListener('button.reset_meter', async () => {
-        this.setCapabilityValue('meter_power', 0).catch(this.error);
+        this.setCapabilityValue('meter_power', 0).catch(this.logError);
       });
     } else {
       this.registerCapabilityListener('libbi_mode_selector', this.onCapabilityMode.bind(this));
       this.registerCapabilityListener('button.reset_meter', async () => {
-        this.setCapabilityValue('meter_power.charged', 0).catch(this.error);
-        this.setCapabilityValue('meter_power.discharged', 0).catch(this.error);
+        this.setCapabilityValue('meter_power.charged', 0).catch(this.logError);
+        this.setCapabilityValue('meter_power.discharged', 0).catch(this.logError);
       });
       if (this.hasCapability('libbi_charge_from_grid')) {
         this.registerCapabilityListener('libbi_charge_from_grid', this.setChargeFromGrid.bind(this));
-        this.refreshChargeSetup().catch(this.error);
+        this.refreshChargeSetup().catch(this.logError);
       }
     }
     this.registerCapabilityListener('button.reload_capabilities', async () => {
-      this.reloadCapabilities().catch(this.error);
+      this.reloadCapabilities().catch(this.logError);
     });
 
     this.log(`LibbiDevice ${this.deviceId}${this._isSolar ? ' (solar)' : ''} has been initialized`);
@@ -177,8 +177,8 @@ export class LibbiDevice extends MyEnergiDevice {
       return;
     this._lastChargeSetupRefresh = Date.now();
     const setup = await accountClient.getLibbiChargeSetup(`${this.deviceId}`);
-    this.updateCapability('libbi_charge_from_grid', !!setup.chargeFromGrid).catch(this.error);
-    this.updateCapability('libbi_charge_target', (setup.energyTarget || 0) / 1000).catch(this.error);
+    this.updateCapability('libbi_charge_from_grid', !!setup.chargeFromGrid).catch(this.logError);
+    this.updateCapability('libbi_charge_target', (setup.energyTarget || 0) / 1000).catch(this.logError);
   }
 
   private calculateValues(libbi: Libbi) {
@@ -200,26 +200,26 @@ export class LibbiDevice extends MyEnergiDevice {
       this.setSolarCapabilityValues();
       return;
     }
-    this.updateCapability('measure_battery', this._stateOfCharge).catch(this.error);
-    this.updateCapability('battery_charging_state', this.getBatteryChargingState()).catch(this.error);
-    this.updateCapability('libbi_mode_selector', `${this._mode}`).catch(this.error);
-    this.updateCapability('libbi_status', this.getStateText()).catch(this.error);
-    this.updateCapability('measure_power', this._batteryPower).catch(this.error);
-    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.error);
-    this.updateCapability('measure_voltage', this._voltage).catch(this.error);
-    this.updateCapability('measure_frequency', this._frequency).catch(this.error);
-    this.updateCapability('charge_session_consumption', this._sessionEnergy).catch(this.error);
+    this.updateCapability('measure_battery', this._stateOfCharge).catch(this.logError);
+    this.updateCapability('battery_charging_state', this.getBatteryChargingState()).catch(this.logError);
+    this.updateCapability('libbi_mode_selector', `${this._mode}`).catch(this.logError);
+    this.updateCapability('libbi_status', this.getStateText()).catch(this.logError);
+    this.updateCapability('measure_power', this._batteryPower).catch(this.logError);
+    this.updateCapability('measure_power_generated', this._generatedPower).catch(this.logError);
+    this.updateCapability('measure_voltage', this._voltage).catch(this.logError);
+    this.updateCapability('measure_frequency', this._frequency).catch(this.logError);
+    this.updateCapability('charge_session_consumption', this._sessionEnergy).catch(this.logError);
 
     // Accumulate charged/discharged energy for the Homey Energy tab.
     if (this.hasCapability('meter_power.charged') && this.hasCapability('meter_power.discharged')) {
       if (this._batteryPower >= 0) {
         const lastChargedPower = Math.max(0, this._lastPowerMeasurement);
         const charged = calculateEnergy(this._lastEnergyCalculation, lastChargedPower, this._batteryPower, this.getCapabilityValue('meter_power.charged') || 0, this.maxEnergyGapSeconds);
-        this.updateCapability('meter_power.charged', charged).catch(this.error);
+        this.updateCapability('meter_power.charged', charged).catch(this.logError);
       } else {
         const lastDischargedPower = Math.abs(Math.min(0, this._lastPowerMeasurement));
         const discharged = calculateEnergy(this._lastEnergyCalculation, lastDischargedPower, Math.abs(this._batteryPower), this.getCapabilityValue('meter_power.discharged') || 0, this.maxEnergyGapSeconds);
-        this.updateCapability('meter_power.discharged', discharged).catch(this.error);
+        this.updateCapability('meter_power.discharged', discharged).catch(this.logError);
       }
     }
     this._lastPowerMeasurement = this._batteryPower;
@@ -227,14 +227,14 @@ export class LibbiDevice extends MyEnergiDevice {
   }
 
   private setSolarCapabilityValues() {
-    this.updateCapability('measure_power', this._generatedPower).catch(this.error);
+    this.updateCapability('measure_power', this._generatedPower).catch(this.logError);
 
     // Accumulate generated energy. The inverter can draw a little power at
     // night (slightly negative gen), which must not decrease the meter.
     const generatedPower = Math.max(0, this._generatedPower);
     const lastGeneratedPower = Math.max(0, this._lastPowerMeasurement);
     const meterPower = calculateEnergy(this._lastEnergyCalculation, lastGeneratedPower, generatedPower, this.getCapabilityValue('meter_power') || 0, this.maxEnergyGapSeconds);
-    this.updateCapability('meter_power', meterPower).catch(this.error);
+    this.updateCapability('meter_power', meterPower).catch(this.logError);
 
     this._lastPowerMeasurement = this._generatedPower;
     this._lastEnergyCalculation = new Date();
@@ -307,10 +307,10 @@ export class LibbiDevice extends MyEnergiDevice {
         throw new Error(JSON.stringify(result));
       }
       this._mode = modeText as LibbiModeText;
-      this.setCapabilityValue('libbi_mode_selector', `${modeText}`).catch(this.error);
+      this.setCapabilityValue('libbi_mode_selector', `${modeText}`).catch(this.logError);
       this.log(`Libbi mode changed to ${modeText}`);
     } catch (error) {
-      this.error(`Setting the Libbi mode to ${modeText} failed:\n${error}`);
+      this.logError(`Setting the Libbi mode to ${modeText} failed:\n${error}`);
       throw new Error(`Setting the Libbi mode failed.`, { cause: error });
     }
   }
@@ -326,10 +326,10 @@ export class LibbiDevice extends MyEnergiDevice {
       throw new Error(ACCOUNT_REQUIRED_MESSAGE);
     try {
       await accountClient.setLibbiChargeFromGrid(`${this.deviceId}`, enabled);
-      this.setCapabilityValue('libbi_charge_from_grid', enabled).catch(this.error);
+      this.setCapabilityValue('libbi_charge_from_grid', enabled).catch(this.logError);
       this.log(`Libbi charge from grid changed to ${enabled}`);
     } catch (error) {
-      this.error(`Setting Libbi charge from grid to ${enabled} failed:\n${error}`);
+      this.logError(`Setting Libbi charge from grid to ${enabled} failed:\n${error}`);
       throw new Error(`Setting charge from grid failed.`, { cause: error });
     }
   }
@@ -351,10 +351,10 @@ export class LibbiDevice extends MyEnergiDevice {
       throw new Error(ACCOUNT_REQUIRED_MESSAGE);
     try {
       await accountClient.setLibbiChargeTarget(`${this.deviceId}`, kwh * 1000);
-      this.setCapabilityValue('libbi_charge_target', kwh).catch(this.error);
+      this.setCapabilityValue('libbi_charge_target', kwh).catch(this.logError);
       this.log(`Libbi charge target changed to ${kwh} kWh`);
     } catch (error) {
-      this.error(`Setting the Libbi charge target to ${kwh} kWh failed:\n${error}`);
+      this.logError(`Setting the Libbi charge target to ${kwh} kWh failed:\n${error}`);
       throw new Error(`Setting the charge target failed.`, { cause: error });
     }
   }
@@ -384,7 +384,7 @@ export class LibbiDevice extends MyEnergiDevice {
       await accountClient.saveDualTariff([{ energySetupId: current[0].energySetupId, days: [0, 1, 2, 3, 4, 5, 6], tariffs }]);
       this.log(`Tariff set: ${cheapPrice} in ${periods || 'no periods'}, otherwise ${normalPrice}`);
     } catch (error) {
-      this.error(`Setting the tariff failed:\n${error}`);
+      this.logError(`Setting the tariff failed:\n${error}`);
       const message = error instanceof Error ? error.message : '';
       throw new Error(message ? `Setting the tariff failed. ${message}` : 'Setting the tariff failed.', { cause: error });
     }
@@ -413,7 +413,7 @@ export class LibbiDevice extends MyEnergiDevice {
         if (Date.now() - this._lastChargeSetupRefresh >= CHARGE_SETUP_REFRESH_INTERVAL)
           return this.refreshChargeSetup();
       })
-      .catch(this.error);
+      .catch(this.logError);
     if (data) {
       data.forEach((libbi: LibbiData) => {
         if (libbi && libbi.sno === this.deviceId) {
@@ -421,7 +421,7 @@ export class LibbiDevice extends MyEnergiDevice {
             this.calculateValues(libbi);
             this.setCapabilityValues();
           } catch (error) {
-            this.error(error);
+            this.logError(error);
           }
         }
       });
