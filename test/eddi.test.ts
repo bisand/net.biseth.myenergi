@@ -70,6 +70,39 @@ describe('Eddi energy', () => {
     });
 });
 
+describe('Eddi heater energy', () => {
+    it('counts the diverted energy in the total as a heater', async () => {
+        // The CTs and the solar panels say something else than the heater does.
+        const data = status({ ectp1: 500, gen: 3600, div: 1800 });
+        const { device } = await start({ status: data, settings: { energyRole: 'heater' } });
+        await fake.publish('eddi', data);
+        clock.advance(100);
+        await fake.publish('eddi', data);
+        assert.equal(Number(device.getCapabilityValue('meter_power').toFixed(6)), 0.05);
+    });
+});
+
+describe('Eddi without data at start', () => {
+    it('writes no values until the hub answers', async () => {
+        const { device } = await start({ status: undefined });
+        assert.equal(device.getCapabilityValue('onoff'), null);
+        assert.equal(device.getCapabilityValue('heater_status'), null);
+        assert.equal(device.getCapabilityValue('measure_power'), null);
+        await fake.publish('eddi', status({ grd: 1500 }));
+        assert.equal(device.getCapabilityValue('measure_power'), 1500);
+        assert.deepEqual(device.errors, []);
+    });
+
+    it('starts no temperature flow for the first reading', async () => {
+        await start({ status: undefined });
+        const card = fake.flow.getDeviceTriggerCard('eddi_temperature_changed');
+        await fake.publish('eddi', status());
+        assert.equal(card.triggered.length, 0);
+        await fake.publish('eddi', status({ tp1: 51 }));
+        assert.equal(card.triggered.length, 1);
+    });
+});
+
 describe('Eddi flow cards', () => {
     it('triggers when a probe reports a new temperature', async () => {
         await start();

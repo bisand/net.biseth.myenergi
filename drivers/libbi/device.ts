@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { Libbi, LibbiMode, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
 import { LibbiModeText } from './LibbiModeText';
@@ -212,15 +212,11 @@ export class LibbiDevice extends MyEnergiDevice {
 
     // Accumulate charged/discharged energy for the Homey Energy tab.
     if (this.hasCapability('meter_power.charged') && this.hasCapability('meter_power.discharged')) {
-      if (this._batteryPower >= 0) {
-        const lastChargedPower = Math.max(0, this._lastPowerMeasurement);
-        const charged = calculateEnergy(this._lastEnergyCalculation, lastChargedPower, this._batteryPower, this.getCapabilityValue('meter_power.charged') || 0, this.maxEnergyGapSeconds);
-        this.updateCapability('meter_power.charged', charged).catch(this.logError);
-      } else {
-        const lastDischargedPower = Math.abs(Math.min(0, this._lastPowerMeasurement));
-        const discharged = calculateEnergy(this._lastEnergyCalculation, lastDischargedPower, Math.abs(this._batteryPower), this.getCapabilityValue('meter_power.discharged') || 0, this.maxEnergyGapSeconds);
-        this.updateCapability('meter_power.discharged', discharged).catch(this.logError);
-      }
+      // Positive power charges the battery. An interval where the battery
+      // changes direction is split between the two meters.
+      const { imported, exported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastPowerMeasurement, this._batteryPower, this.maxEnergyGapSeconds);
+      this.updateCapability('meter_power.charged', (this.getCapabilityValue('meter_power.charged') || 0) + imported).catch(this.logError);
+      this.updateCapability('meter_power.discharged', (this.getCapabilityValue('meter_power.discharged') || 0) + exported).catch(this.logError);
     }
     this._lastPowerMeasurement = this._batteryPower;
     this._lastEnergyCalculation = new Date();

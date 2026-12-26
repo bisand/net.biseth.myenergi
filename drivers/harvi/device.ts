@@ -28,6 +28,8 @@ class HarviDevice extends MyEnergiDevice {
   private _settings!: HarviSettings;
   private _powerCalculationModeSetToAuto!: boolean;
   private _settingsTimeoutHandle!: NodeJS.Timeout;
+  // False until the hub has answered. Nothing is written before that.
+  private _hasStatus = false;
 
   private isSolarRole(): boolean {
     return this._settings.energyRole === 'solarpanel';
@@ -91,7 +93,8 @@ class HarviDevice extends MyEnergiDevice {
     await this.fillSiteSettings();
 
     // Set capabilities
-    this.setCapabilityValues();
+    if (this._hasStatus)
+      this.setCapabilityValues();
 
     this.registerCapabilityListener('button.reset_meter', () => this.resetEnergyMeters());
     this.registerCapabilityListener('button.reload_capabilities', async () => {
@@ -112,6 +115,7 @@ class HarviDevice extends MyEnergiDevice {
   }
 
   private calculateValues(harvi: Harvi) {
+    this._hasStatus = true;
     // A Harvi is powered by the current in its CT clamps. When it measures
     // solar panels only, it goes offline at night and the server keeps
     // reporting its last (non-zero) values. Treat stale reports as zero,

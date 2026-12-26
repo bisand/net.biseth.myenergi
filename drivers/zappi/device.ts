@@ -77,6 +77,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastBoostState = value;
   }
   private _lastEvConnected = false;
+  // False until the hub has answered. Nothing is written before that.
+  private _hasStatus = false;
   private _lastChargedTodayFetch: Date | null = null;
   private _ctPowers: number[] = [0, 0, 0, 0, 0, 0];
   private _ctTypes: string[] = ['None', 'None', 'None', 'None', 'None', 'None'];
@@ -158,7 +160,8 @@ export class ZappiDevice extends MyEnergiDevice {
     await this.fillSiteSettings();
 
     // Set capabilities
-    this.setCapabilityValues();
+    if (this._hasStatus)
+      this.setCapabilityValues();
     this.log(`Status: ${this._chargerStatus}`);
 
     this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
@@ -376,6 +379,7 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastChargerStatusText = chargerStatusText;
 
     this.detectChanges(chargerStatusText, initializing);
+    this._hasStatus = true;
   }
 
   /**
@@ -506,7 +510,8 @@ export class ZappiDevice extends MyEnergiDevice {
             if (zappi.zmo !== ZappiChargeMode.Off) {
               this._lastOnState = zappi.zmo;
             }
-            this.calculateValues(zappi);
+            // The first reading is not a change, so it starts no flows.
+            this.calculateValues(zappi, !this._hasStatus);
             this.setCapabilityValues();
           } catch (error) {
             this.logError(error);

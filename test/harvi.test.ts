@@ -25,6 +25,17 @@ afterEach(() => clock.restore());
 const start = (options: Parameters<typeof createDevice>[2] = {}) =>
     createDevice(fake, 'harvi', { status: status(), ...options });
 
+describe('Harvi without data at start', () => {
+    it('writes no values until the hub answers', async () => {
+        const { device } = await start({ status: undefined });
+        assert.equal(device.getCapabilityValue('measure_power'), null);
+        assert.equal(device.getCapabilityValue('ct1_type'), null);
+        await fake.publish('harvi', status({ ectp1: 100 }));
+        assert.equal(device.getCapabilityValue('measure_power'), 100);
+        assert.deepEqual(device.errors, []);
+    });
+});
+
 describe('Harvi', () => {
     it('adds all CTs in automatic mode', async () => {
         const { device } = await start({ status: status({ ectp1: 100, ectp2: 200, ectp3: 300 }) });
