@@ -36,6 +36,14 @@ describe('Harvi without data at start', () => {
     });
 });
 
+describe('Harvi with old data at start', () => {
+    it('still shows the CT types', async () => {
+        const { device } = await start({ status: status({ tim: '1:00:00', ectp1: 100 }) });
+        assert.equal(device.getCapabilityValue('measure_power'), 0);
+        assert.equal(device.getCapabilityValue('ct1_type'), 'Grid');
+    });
+});
+
 describe('Harvi', () => {
     it('adds all CTs in automatic mode', async () => {
         const { device } = await start({ status: status({ ectp1: 100, ectp2: 200, ectp3: 300 }) });

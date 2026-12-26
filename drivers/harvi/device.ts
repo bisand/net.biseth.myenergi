@@ -116,6 +116,10 @@ class HarviDevice extends MyEnergiDevice {
 
   private calculateValues(harvi: Harvi) {
     this._hasStatus = true;
+    // The CT types do not get old, unlike the power readings.
+    this._ectt1 = harvi.ectt1;
+    this._ectt2 = harvi.ectt2;
+    this._ectt3 = harvi.ectt3;
     // A Harvi is powered by the current in its CT clamps. When it measures
     // solar panels only, it goes offline at night and the server keeps
     // reporting its last (non-zero) values. Treat stale reports as zero,
@@ -138,9 +142,6 @@ class HarviDevice extends MyEnergiDevice {
     this._ectp1 = harvi.ectp1;
     this._ectp2 = harvi.ectp2;
     this._ectp3 = harvi.ectp3;
-    this._ectt1 = harvi.ectt1;
-    this._ectt2 = harvi.ectt2;
-    this._ectt3 = harvi.ectt3;
     this._power = 0;
 
     if ((this._settings.powerCalculationMode === 'automatic')
