@@ -50,8 +50,19 @@ describe('Libbi', () => {
         assert.equal(round(device.getCapabilityValue('meter_power.charged')), 0.1);
         clock.advance(100);
         await fake.publish('libbi', status({ div: -3600, sta: 6 }));
-        assert.equal(round(device.getCapabilityValue('meter_power.discharged')), 0.05);
-        assert.equal(round(device.getCapabilityValue('meter_power.charged')), 0.1);
+        // The battery changed direction halfway through the interval.
+        assert.equal(round(device.getCapabilityValue('meter_power.discharged')), 0.025);
+        assert.equal(round(device.getCapabilityValue('meter_power.charged')), 0.125);
+    });
+
+    it('splits an interval where the battery changes direction', async () => {
+        const { device } = await start({ status: status({ div: 3000 }) });
+        await fake.publish('libbi', status({ div: 3000 }));
+        const charged = device.getCapabilityValue('meter_power.charged');
+        clock.advance(60);
+        await fake.publish('libbi', status({ div: -3000, sta: 6 }));
+        assert.equal(round(device.getCapabilityValue('meter_power.charged') - charged), 0.0125);
+        assert.equal(round(device.getCapabilityValue('meter_power.discharged')), 0.0125);
     });
 
     it('does not count negative generation on the solar device', async () => {

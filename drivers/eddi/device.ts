@@ -33,6 +33,8 @@ export class EddiDevice extends MyEnergiDevice {
   private _tp2: number | null = null;
   private _settings!: EddiSettings;
   private _powerCalculationModeSetToAuto!: boolean;
+  // False until the hub has answered. Nothing is written before that.
+  private _hasStatus = false;
 
   private _lastEnergyCalculation: Date = new Date();
   private _lastCT1Power = 0;
@@ -68,7 +70,8 @@ export class EddiDevice extends MyEnergiDevice {
 
     await this.fillSiteSettings();
 
-    this.setCapabilityValues();
+    if (this._hasStatus)
+      this.setCapabilityValues();
     this.log(`Status: ${this._heaterStatus}`);
 
     this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
@@ -147,6 +150,7 @@ export class EddiDevice extends MyEnergiDevice {
         this.logError(error);
       });
     }
+    this._hasStatus = true;
   }
 
   /**
@@ -275,10 +279,12 @@ export class EddiDevice extends MyEnergiDevice {
     this.updateCapability('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.logError);
     this.updateCapability('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.logError);
 
-    // Only CTs selected for the power calculation contribute to the total
-    // energy (the per-CT meters above always accumulate for reference).
-    const meter_power_total =
-      (this.includeCT(this._ct1Type, this._settings.includeCT1) ? meter_power_ct1 : 0)
+    // As a heater, the total is what the heater has used. As a house meter,
+    // only CTs selected for the power calculation contribute (the per-CT meters
+    // above always accumulate for reference).
+    const meter_power_total = this.isHeaterRole()
+      ? meter_power_div
+      : (this.includeCT(this._ct1Type, this._settings.includeCT1) ? meter_power_ct1 : 0)
       + (this.includeCT(this._ct2Type, this._settings.includeCT2) ? meter_power_ct2 : 0)
       + (this.includeCT(this._ct3Type, this._settings.includeCT3) ? meter_power_ct3 : 0)
       - meter_power_gen;
@@ -292,7 +298,8 @@ export class EddiDevice extends MyEnergiDevice {
         if (eddi && eddi.sno === this.deviceId) {
           try {
             this._lastHeaterStatus = eddi.sta;
-            this.calculateValues(eddi)
+            // The first reading is not a change, so it starts no flows.
+            this.calculateValues(eddi, !this._hasStatus);
             this.setCapabilityValues();
           } catch (error) {
             this.logError(error);

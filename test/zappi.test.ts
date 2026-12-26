@@ -27,6 +27,27 @@ const start = (options: Parameters<typeof createDevice>[2] = {}) =>
 
 const triggered = (id: string) => fake.flow.getDeviceTriggerCard(id).triggered;
 
+describe('Zappi without data at start', () => {
+    it('writes no values until the hub answers', async () => {
+        const { device } = await start({ status: undefined });
+        assert.equal(device.getCapabilityValue('charge_mode'), null);
+        assert.equal(device.getCapabilityValue('onoff'), null);
+        assert.equal(device.getCapabilityValue('ev_connected'), null);
+        await fake.publish('zappi', status());
+        assert.equal(device.getCapabilityValue('ev_connected'), true);
+        assert.deepEqual(device.errors, []);
+    });
+
+    it('starts no flow for the first reading', async () => {
+        await start({ status: undefined });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
+        for (const id of ['ev_connected', 'ev_disconnected', 'charging_started', 'charger_status_changed', 'charge_mode_changed'])
+            assert.equal(triggered(id).length, 0, id);
+        await fake.publish('zappi', status({ pst: 'A' }));
+        assert.equal(triggered('ev_disconnected').length, 1);
+    });
+});
+
 describe('Zappi power', () => {
     it('adds the CTs marked as internal load', async () => {
         const { device } = await start({ status: status({ ectp1: 2300, ectp2: 900, ectt3: 'Internal Load', ectp3: 460 }) });
