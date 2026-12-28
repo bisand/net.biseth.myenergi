@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
 import { getFakeZappiData } from '../tools';
+import { ZappiBoostModeText } from '../drivers/zappi/ZappiBoostModeText';
 
 /** A Zappi with a connected car that is not charging. */
 function status(changes: object = {}) {
@@ -167,6 +168,34 @@ describe('Zappi charge mode memory', () => {
         });
         await device.setChargerState(true);
         assert.deepEqual(lastCommand(), [SERIAL, 3]);
+    });
+});
+
+describe('Zappi boost after a command', () => {
+    const shown = (device: Awaited<ReturnType<typeof start>>['device']) => [
+        'zappi_boost_mode', 'zappi_boost_kwh', 'zappi_boost_kwh_remaining', 'zappi_boost_time',
+    ].map(id => device.getCapabilityValue(id));
+
+    it('keeps the new boost when the next status still has the old one', async () => {
+        const { device } = await start({ status: status({ che: 2 }) });
+        await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Smart), 10, '0700');
+        const commanded = shown(device);
+        await fake.publish('zappi', status({ che: 2 }));
+        assert.deepEqual(shown(device), commanded);
+        assert.deepEqual(commanded.slice(0, 3), [ZappiBoostModeText.Smart, 10, 10]);
+    });
+
+    it('follows the status again after a while', async () => {
+        const { device } = await start();
+        await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Manual), 10);
+        clock.advance(31);
+        await fake.publish('zappi', status());
+        assert.deepEqual(shown(device).slice(0, 3), [ZappiBoostModeText.Stop, 0, 0]);
+    });
+
+    it('shows what remains of a boost when nothing is charged yet', async () => {
+        const { device } = await start({ status: status({ bsm: 1, tbk: 10, che: undefined }) });
+        assert.equal(device.getCapabilityValue('zappi_boost_kwh_remaining'), 10);
     });
 });
 
