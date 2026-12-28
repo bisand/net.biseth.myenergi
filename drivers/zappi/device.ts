@@ -335,12 +335,15 @@ export class ZappiDevice extends MyEnergiDevice {
     this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
     this._chargingCurrent = (this._chargingVoltage > 0) ? Math.round(this._chargingPower / this._chargingVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
 
-    this._boostMode = (zappi.bsm === 1 && zappi.tbk ? ZappiBoostMode.Manual : (zappi.bss === 1 ? ZappiBoostMode.Smart : ZappiBoostMode.Stop));
-    this._boostManualKwh = zappi.tbk ? zappi.tbk : 0;
-    this._boostSmartKwh = zappi.sbk ? zappi.sbk : 0;
-    this._boostManualKwhRemaining = (zappi.bsm === 1) ? zappi.tbk - zappi.che : 0;
-    this._boostSmartKwhRemaining = (zappi.bss === 1) ? zappi.sbk - zappi.che : 0;
-    this._boostSmartTime = (zappi.sbh ? this.format_two_digits(zappi.sbh) : '00') + ':' + (zappi.sbm ? this.format_two_digits(zappi.sbm) : '00');
+    // The same goes for the boost after a boost command.
+    if (Date.now() - this._boostModeCommandedAt >= COMMAND_SETTLE_MS) {
+      this._boostMode = (zappi.bsm === 1 && zappi.tbk ? ZappiBoostMode.Manual : (zappi.bss === 1 ? ZappiBoostMode.Smart : ZappiBoostMode.Stop));
+      this._boostManualKwh = zappi.tbk ? zappi.tbk : 0;
+      this._boostSmartKwh = zappi.sbk ? zappi.sbk : 0;
+      this._boostManualKwhRemaining = (zappi.bsm === 1) ? Math.max(0, this._boostManualKwh - this._chargeAdded) : 0;
+      this._boostSmartKwhRemaining = (zappi.bss === 1) ? Math.max(0, this._boostSmartKwh - this._chargeAdded) : 0;
+      this._boostSmartTime = (zappi.sbh ? this.format_two_digits(zappi.sbh) : '00') + ':' + (zappi.sbm ? this.format_two_digits(zappi.sbm) : '00');
+    }
 
     if (this._powerCalculationModeSetToAuto) {
       this._powerCalculationModeSetToAuto = false;
@@ -816,14 +819,20 @@ export class ZappiDevice extends MyEnergiDevice {
 
       this._boostMode = boostMode;
       this._lastBoostState = boostMode;
-      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.logError);
-      this.setCapabilityValue('zappi_boost_kwh', kWh ? kWh : 0).catch(this.logError);
       // The next poll may be a while away. A manual boost counts what the
       // session has already charged, so only the rest remains.
+      const boostKwh = boostMode !== ZappiBoostMode.Stop && kWh ? kWh : 0;
       const charged = boostMode === ZappiBoostMode.Manual ? this._chargeAdded : 0;
-      const remaining = boostMode !== ZappiBoostMode.Stop && kWh ? Math.max(0, kWh - charged) : 0;
+      const remaining = Math.max(0, boostKwh - charged);
+      const boostTime = this.getBoostModeTime(completeTime ? completeTime : '0000');
+      // Kept also in the fields, so that a poll shows the same values.
+      this._boostManualKwh = this._boostSmartKwh = boostKwh;
+      this._boostManualKwhRemaining = this._boostSmartKwhRemaining = remaining;
+      this._boostSmartTime = boostTime;
+      this.setCapabilityValue('zappi_boost_mode', `${this.getBoostModeText(boostMode)}`).catch(this.logError);
+      this.setCapabilityValue('zappi_boost_kwh', boostKwh).catch(this.logError);
       this.setCapabilityValue('zappi_boost_kwh_remaining', remaining).catch(this.logError);
-      this.setCapabilityValue('zappi_boost_time', `${this.getBoostModeTime(completeTime ? completeTime : '0000')}`).catch(this.logError);
+      this.setCapabilityValue('zappi_boost_time', boostTime).catch(this.logError);
       this._boostModeCommandedAt = Date.now();
       this.updateBoostMode(boostMode, true);
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
