@@ -129,6 +129,17 @@ describe('Zappi energy', () => {
     });
 });
 
+describe('Zappi energy meter', () => {
+    it('never goes down for negative power', async () => {
+        const { device } = await start({ status: status({ ectp1: -500 }) });
+        await device.setCapabilityValue('meter_power', 10);
+        clock.advance(60);
+        await fake.publish('zappi', status({ ectp1: -500 }));
+        assert.equal(device.getCapabilityValue('meter_power'), 10);
+        assert.equal(device.getCapabilityValue('measure_power'), -500);
+    });
+});
+
 describe('Zappi charge mode memory', () => {
     const lastCommand = () => fake.hub.callsTo('setZappiChargeMode').at(-1);
 
