@@ -66,7 +66,7 @@ describe('settings page', () => {
         page.type('password', 'key');
         page.type('pollInterval', '2');
         await page.click('#saveHubs');
-        assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key' }]]);
+        assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key', apiBaseUrl: 'https://s18.myenergi.net' }]]);
         assert.deepEqual(page.stored.myenergiHubs, [{ ...HUB, hubname: 'My_house', pollInterval: 5 }]);
         assert.deepEqual(page.alerts, []);
     });
@@ -88,12 +88,6 @@ describe('settings page', () => {
         await page.click('#saveHubs');
         assert.equal(page.stored.myenergiHubs[0].password, 'key');
         assert.match(page.get('#saveStatus').textContent, /Nothing was saved/);
-    });
-
-    it('warns before a paired hub is renamed', async () => {
-        const page = await openPage({ myenergiHubs: [HUB] });
-        page.type('hubname', 'Other');
-        assert.match(page.get('.hub-rename').textContent, /will stop working/);
     });
 
     it('fills in the hubs of an account and remembers the sign-in', async () => {

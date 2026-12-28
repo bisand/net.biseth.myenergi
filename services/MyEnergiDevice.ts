@@ -59,6 +59,7 @@ export abstract class MyEnergiDevice extends Device {
     // The device can be deleted while onInit waits for the hub.
     if (this._deleted)
       return;
+    (this.homey.app as unknown as MyEnergiApp).checkHubOfDevice(this).catch(this.logError);
     this._dataCallback = data => this.dataUpdated(data);
     (this.driver as MyEnergiDriver).registerDataUpdateCallback(this._dataCallback);
   }
@@ -68,6 +69,8 @@ export abstract class MyEnergiDevice extends Device {
    * together share one request to the hub.
    */
   protected async readStatus<T>(): Promise<T | undefined> {
+    // The hub may have been renamed since the device was added.
+    await (this.homey.app as unknown as MyEnergiApp).checkHubOfDevice(this);
     // The app keys its shared requests on its own client, not the limited one.
     const client = (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
     if (!client)
