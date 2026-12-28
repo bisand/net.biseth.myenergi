@@ -6,6 +6,7 @@ import { DataCallbackFunction } from '../dataCallbackFunction';
 import { DeviceType } from '../models/DeviceType';
 import type { MyEnergiDriver } from './MyEnergiDriver';
 import { CapabilitySyncOptions, syncCapabilities } from './syncCapabilities';
+import { withRequestTimeouts } from '../tools';
 
 /**
  * What the Zappi, Eddi, Libbi and Harvi devices have in common.
@@ -36,7 +37,8 @@ export abstract class MyEnergiDevice extends Device {
    * the app replaces its clients when the hub credentials change.
    */
   public get myenergiClient(): MyEnergi | undefined {
-    return (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
+    const client = (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
+    return client && withRequestTimeouts(client);
   }
 
   /** The longest gap between two readings that energy is calculated over. */
@@ -66,7 +68,8 @@ export abstract class MyEnergiDevice extends Device {
    * together share one request to the hub.
    */
   protected async readStatus<T>(): Promise<T | undefined> {
-    const client = this.myenergiClient;
+    // The app keys its shared requests on its own client, not the limited one.
+    const client = (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
     if (!client)
       return undefined;
     const data = await (this.homey.app as unknown as MyEnergiApp).getRecentStatus(client);

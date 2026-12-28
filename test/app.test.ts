@@ -312,6 +312,13 @@ describe('sign-in checks', () => {
         assert.deepEqual(await app.validateCredentials(HUB), { result: 'error' });
     });
 
+    it('gives up on a hub check without an answer', async () => {
+        const app = await startApp();
+        global.setTimeout = ((callback: () => void) => real.setTimeout(callback, 0)) as any;
+        answer = () => new Promise(() => { });
+        assert.deepEqual(await app.validateCredentials(HUB), { result: 'error' });
+    });
+
     it('tells a wrong password apart from a service that is down', async () => {
         const app = await startApp();
         const body = { username: 'a@example.com', password: 'p' };
