@@ -122,6 +122,15 @@ export class ZappiDevice extends MyEnergiDevice {
   }
 
   /**
+   * Throw until the hub has answered. Before that the values are only defaults,
+   * and a flow condition would answer from them.
+   */
+  public requireStatus(): void {
+    if (!this._hasStatus)
+      throw new Error('No data from myenergi yet.');
+  }
+
+  /**
    * onInit is called when the device is initialized.
    */
    public async onInit(): Promise<void> {
