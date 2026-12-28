@@ -12,10 +12,8 @@ import { MyEnergiFake } from './services/MyEnergiFake';
 import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
 import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
-import { resolveHubAccount, withTimeout } from './tools';
+import { HUB_TIMEOUT_MS, resolveHubAccount, withTimeout } from './tools';
 
-// How long a status request may take before it counts as failed.
-const POLL_TIMEOUT_MS = 30 * 1000;
 // How long a status answer is new enough to start devices with.
 const STATUS_REUSE_MS = 30 * 1000;
 // The settings page saves several keys in a row. They give one restart.
@@ -111,7 +109,7 @@ export class MyEnergiApp extends Homey.App {
 
   private requestStatus(client: MyEnergi): Promise<unknown[]> {
     // The API client has no time limit of its own.
-    const request = withTimeout(client.getStatusAll() as Promise<unknown[]>, POLL_TIMEOUT_MS);
+    const request = withTimeout(client.getStatusAll() as Promise<unknown[]>, HUB_TIMEOUT_MS);
     this._statusRequests.set(client, { at: Date.now(), request });
     return request;
   }
@@ -226,7 +224,7 @@ export class MyEnergiApp extends Homey.App {
   private async checkCredential(apiBaseUrl: string, username: string, password: string): Promise<boolean> {
     try {
       const client = new MyEnergi(username, password, apiBaseUrl);
-      const data = await client.getStatusAll().catch(this.logError);
+      const data = await withTimeout(client.getStatusAll() as Promise<unknown[]>, HUB_TIMEOUT_MS).catch(this.logError);
       this.log(`Credential check: ${JSON.stringify(data)}`);
       // The API client returns an empty array when authentication fails,
       // while a successful request always contains at least one entry

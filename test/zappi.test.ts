@@ -307,6 +307,19 @@ describe('Zappi action cards', () => {
         assert.match(errors[0].message, /failed:\nError: \{"status":-1\}/);
     });
 
+    it('gives up on a command without an answer', async () => {
+        const { device } = await start();
+        fake.hub.answers.setZappiChargeMode = () => new Promise(() => { });
+        const real = global.setTimeout;
+        global.setTimeout = ((callback: () => void) => real(callback, 0)) as any;
+        try {
+            await assert.rejects(fake.flow.getActionCard('stop_charging').run({ device }), /failed/);
+        } finally {
+            global.setTimeout = real;
+        }
+        assert.match(fake.errorLog.anonymized([])[0].message, /No answer within 30 seconds/);
+    });
+
     it('leaves the name out of a failed rename', async () => {
         const { device } = await start();
         fake.hub.answers.setAppKey = () => [];

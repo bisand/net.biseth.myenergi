@@ -7,6 +7,7 @@ import { DataCallbackFunction } from '../dataCallbackFunction';
 import { Capability } from '../models/Capability';
 import { DeviceType } from '../models/DeviceType';
 import { PairDevice } from '../models/PairDevice';
+import { withRequestTimeouts } from '../tools';
 
 /** A device found on a hub. */
 export interface FoundDevice {
@@ -99,7 +100,7 @@ export abstract class MyEnergiDriver extends Driver {
   private async findDevices(): Promise<FoundDevice[]> {
     const clients = this.myenergiApp.clients;
     const perHub = await Promise.all(Object.keys(clients).map(async key => {
-      const devices = await STATUS_LOADERS[this.deviceType](clients[key]).catch(this.logError) as FoundDevice[] | undefined;
+      const devices = await STATUS_LOADERS[this.deviceType](withRequestTimeouts(clients[key])).catch(this.logError) as FoundDevice[] | undefined;
       return (devices ?? []).map(device => Object.assign(device, { myenergiClientId: key }));
     }));
     const found: FoundDevice[] = [];
@@ -136,11 +137,11 @@ export abstract class MyEnergiDriver extends Driver {
       let siteName = '';
       let serial = `${this.kind.charAt(0)}${found.sno}`;
       try {
-        const client = this.myenergiApp.clients[found.myenergiClientId];
-        let request = siteNames.get(client);
+        const client = withRequestTimeouts(this.myenergiApp.clients[found.myenergiClientId]);
+        let request = siteNames.get(this.myenergiApp.clients[found.myenergiClientId]);
         if (!request) {
           request = client.getAppKeyFull('siteName');
-          siteNames.set(client, request);
+          siteNames.set(this.myenergiApp.clients[found.myenergiClientId], request);
         }
         const { siteNameResult, nameResult } = await this.getDeviceAndSiteName(client, found.sno, request);
         hubSerial = Object.keys(siteNameResult)[0];

@@ -14,6 +14,28 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+// How long a request to a hub may take before it counts as failed.
+export const HUB_TIMEOUT_MS = 30 * 1000;
+
+/**
+ * The same client, with a time limit on every request. The API client has none
+ * of its own. A request that is given up on is not cancelled, so a command can
+ * still reach the device later.
+ */
+export function withRequestTimeouts<T extends object>(client: T): T {
+    return new Proxy(client, {
+        get(target, property) {
+            const value = Reflect.get(target, property);
+            if (typeof value !== 'function')
+                return value;
+            return (...args: unknown[]) => {
+                const result = value.apply(target, args);
+                return result && typeof result.then === 'function' ? withTimeout(result, HUB_TIMEOUT_MS) : result;
+            };
+        },
+    });
+}
+
 /**
  * Turn cheap periods like "23:45-05:00, 13:00-17:00" into tariff bands that
  * cover the whole day. Periods may cross midnight and overlap. No periods
