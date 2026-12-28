@@ -121,13 +121,23 @@ export class MyEnergiApp extends Homey.App {
   }
 
   /**
-   * A device of a hub that has been removed from the settings gets no data, so
-   * it is marked unavailable instead of keeping its old values.
+   * The client id is the name and serial number of a hub, so a renamed hub gets
+   * a new one. Its devices are moved to it. A device of a hub that has been
+   * removed from the settings gets no data, so it is marked unavailable instead
+   * of keeping its old values.
    */
   public async checkHubOfDevice(device: Homey.Device) {
     const clientId = device.getStoreValue('myenergiClientId');
     if (this.clients[clientId])
       return;
+    const serial = (id: string) => id.slice(id.lastIndexOf('_') + 1);
+    const renamed = Object.keys(this.clients).find(id => serial(id) === serial(`${clientId}`));
+    if (renamed) {
+      await device.setStoreValue('myenergiClientId', renamed);
+      (device as unknown as { myenergiClientId: string }).myenergiClientId = renamed;
+      await device.setAvailable().catch(this.logError);
+      return;
+    }
     this._removedHubs.add(clientId);
     await device.setUnavailable('The hub of this device is not in the app settings. Add it again, or remove the device and add it from another hub.')
       .catch(this.logError);

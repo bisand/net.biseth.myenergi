@@ -80,6 +80,7 @@ async function startApp() {
                 zappi: {
                     getDevices: () => devices.map(device => ({
                         getStoreValue: () => device.store,
+                        setStoreValue: async (_key: string, value: string) => { device.store = value; },
                         setAvailable: async () => { device.available = true; },
                         setUnavailable: async () => { device.available = false; },
                     })),
@@ -223,6 +224,16 @@ describe('removed hubs', () => {
         assert.deepEqual(devices.map(d => d.available), [true, false]);
         await save([HUB, cabin]);
         assert.deepEqual(devices.map(d => d.available), [true, true]);
+    });
+});
+
+describe('renamed hubs', () => {
+    it('moves the devices to the new name of the hub', async () => {
+        devices = [{ store: 'Old_name_12345678', available: false }, { store: 'Cabin_2', available: true }];
+        await startApp();
+        assert.deepEqual(devices.map(d => d.store), [CLIENT, 'Cabin_2']);
+        // The first serial number is in the settings, the second is not.
+        assert.deepEqual(devices.map(d => d.available), [true, false]);
     });
 });
 

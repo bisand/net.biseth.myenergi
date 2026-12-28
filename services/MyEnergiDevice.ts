@@ -69,6 +69,8 @@ export abstract class MyEnergiDevice extends Device {
    * together share one request to the hub.
    */
   protected async readStatus<T>(): Promise<T | undefined> {
+    // The hub may have been renamed since the device was added.
+    await (this.homey.app as unknown as MyEnergiApp).checkHubOfDevice(this);
     // The app keys its shared requests on its own client, not the limited one.
     const client = (this.homey.app as unknown as MyEnergiApp).clients[this.myenergiClientId];
     if (!client)

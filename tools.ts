@@ -14,7 +14,8 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-// How long after a command a status can still have the old values.
+// myenergi can report the old value for a short while after a command, which
+// must not be taken for a change back.
 export const COMMAND_SETTLE_MS = 30 * 1000;
 
 // How long a request to a hub may take before it counts as failed.

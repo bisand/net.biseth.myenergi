@@ -14,8 +14,6 @@ import { ZappiStatusText } from './ZappiStatusText';
 // Single charges set from Homey carry this name, so they can be replaced
 // and removed without touching the ones made in the myenergi app.
 const SINGLE_CHARGE_NAME = 'Homey';
-// myenergi can report the old value for a short while after a command, which
-// must not be taken for a change back.
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
 export class ZappiDevice extends MyEnergiDevice {

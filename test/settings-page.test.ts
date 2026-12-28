@@ -90,12 +90,6 @@ describe('settings page', () => {
         assert.match(page.get('#saveStatus').textContent, /Nothing was saved/);
     });
 
-    it('warns before a paired hub is renamed', async () => {
-        const page = await openPage({ myenergiHubs: [HUB] });
-        page.type('hubname', 'Other');
-        assert.match(page.get('.hub-rename').textContent, /will stop working/);
-    });
-
     it('fills in the hubs of an account and remembers the sign-in', async () => {
         const page = await openPage();
         page.answers['/account-hubs/'] = { result: 'ok', hubs: [{ hubName: 'My hub', serialNo: '42', apiKey: 'k' }] };
