@@ -2,7 +2,7 @@ import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { AccountVehicle, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
 import { ZappiSettings } from '../../models/ZappiSettings';
-import { calculateDirectionalEnergy, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
 import { ZappiDriver } from './driver';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
 import { ZappiChargeModeText } from './ZappiChargeModeText';
@@ -16,7 +16,6 @@ import { ZappiStatusText } from './ZappiStatusText';
 const SINGLE_CHARGE_NAME = 'Homey';
 // myenergi can report the old value for a short while after a command, which
 // must not be taken for a change back.
-const COMMAND_SETTLE_MS = 30 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
 export class ZappiDevice extends MyEnergiDevice {
