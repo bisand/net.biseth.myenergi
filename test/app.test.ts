@@ -141,7 +141,12 @@ describe('polling', () => {
     });
 
     it('marks the devices of the hub unavailable after three failures, and back again', async () => {
-        devices = [{ store: CLIENT, available: true }, { store: 'other', available: true }];
+        // The second device is on a hub that keeps answering.
+        devices = [{ store: CLIENT, available: true }, { store: 'Cabin_2', available: true }];
+        settings.myenergiHubs = [HUB, { hubname: 'Cabin', username: '2', password: 'x' }];
+        MyEnergi.prototype.getStatusAll = async function (this: any) {
+            return this._config.username === '2' ? DATA : answer();
+        };
         answer = async () => [];
         await startApp();
         await poll();
@@ -199,6 +204,25 @@ describe('settings changes', () => {
         const [first, second] = Object.values(app.accountClients);
         assert.ok(first);
         assert.equal(first, second);
+    });
+});
+
+describe('removed hubs', () => {
+    it('marks the devices of a removed hub unavailable, and back when it returns', async () => {
+        devices = [{ store: CLIENT, available: true }, { store: 'Cabin_2', available: true }];
+        const cabin = { hubname: 'Cabin', username: '2', password: 'x' };
+        settings.myenergiHubs = [HUB, cabin];
+        await startApp();
+        const save = async (hubs: object[]) => {
+            settings.myenergiHubs = hubs;
+            listeners.set('myenergiHubs');
+            restarts.forEach(restart => restart());
+            await flush();
+        };
+        await save([HUB]);
+        assert.deepEqual(devices.map(d => d.available), [true, false]);
+        await save([HUB, cabin]);
+        assert.deepEqual(devices.map(d => d.available), [true, true]);
     });
 });
 
@@ -310,6 +334,19 @@ describe('sign-in checks', () => {
         assert.deepEqual(await app.validateCredentials(HUB), { result: 'ok' });
         answer = async () => [];
         assert.deepEqual(await app.validateCredentials(HUB), { result: 'error' });
+    });
+
+    it('checks a hub against the address it is given', async () => {
+        const app = await startApp();
+        let used = '';
+        MyEnergi.prototype.getStatusAll = async function (this: any) {
+            used = this._config.base_url;
+            return DATA;
+        };
+        await app.validateCredentials({ ...HUB, apiBaseUrl: 'https://s9.myenergi.net' });
+        assert.equal(used, 'https://s9.myenergi.net');
+        await app.validateCredentials(HUB);
+        assert.equal(used, 'https://s18.myenergi.net');
     });
 
     it('gives up on a hub check without an answer', async () => {

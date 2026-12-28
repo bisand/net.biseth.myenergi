@@ -602,7 +602,9 @@
 
                 let res;
                 try {
-                    res = await api('/login/', { username: hub.username, password: hub.password });
+                    // Against the address on the page, which may not be saved yet.
+                    const apiBaseUrl = $('apiBaseUrl').value.trim() || DEFAULT_API_BASE_URL;
+                    res = await api('/login/', { username: hub.username, password: hub.password, apiBaseUrl });
                 } catch (error) {
                     return 'Could not check the hub. Please try again.';
                 }

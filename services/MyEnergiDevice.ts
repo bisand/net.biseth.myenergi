@@ -59,6 +59,7 @@ export abstract class MyEnergiDevice extends Device {
     // The device can be deleted while onInit waits for the hub.
     if (this._deleted)
       return;
+    (this.homey.app as unknown as MyEnergiApp).checkHubOfDevice(this).catch(this.logError);
     this._dataCallback = data => this.dataUpdated(data);
     (this.driver as MyEnergiDriver).registerDataUpdateCallback(this._dataCallback);
   }

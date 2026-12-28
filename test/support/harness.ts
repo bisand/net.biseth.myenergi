@@ -97,6 +97,7 @@ export function createHomey({ account = false } = {}) {
         accountClients: account ? { [CLIENT_ID]: accountService.client } : {},
         getMaxEnergyGapSeconds: () => 300,
         errorLog: new ErrorLog(),
+        checkHubOfDevice: async () => { },
         getRecentStatus: async () => Object.entries(status).map(([type, devices]) => ({ [type]: devices })),
         registerDataUpdateCallback: (callback: (data: any) => void) => listeners.push(callback),
     };

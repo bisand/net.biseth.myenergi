@@ -66,7 +66,7 @@ describe('settings page', () => {
         page.type('password', 'key');
         page.type('pollInterval', '2');
         await page.click('#saveHubs');
-        assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key' }]]);
+        assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key', apiBaseUrl: 'https://s18.myenergi.net' }]]);
         assert.deepEqual(page.stored.myenergiHubs, [{ ...HUB, hubname: 'My_house', pollInterval: 5 }]);
         assert.deepEqual(page.alerts, []);
     });

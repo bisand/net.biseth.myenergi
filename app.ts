@@ -14,6 +14,8 @@ import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
 import { HUB_TIMEOUT_MS, resolveHubAccount, withTimeout } from './tools';
 
+// Failed polls in a row before the devices of a hub are marked unavailable.
+const MAX_FAILED_POLLS = 3;
 // How long a status answer is new enough to start devices with.
 const STATUS_REUSE_MS = 30 * 1000;
 // The settings page saves several keys in a row. They give one restart.
@@ -39,6 +41,8 @@ export class MyEnergiApp extends Homey.App {
   public fakeClientId = '';
   // Failed status polls in a row, per client.
   private _failedPolls: { [clientId: string]: number } = {};
+  // Hubs that have devices but are no longer in the settings.
+  private _removedHubs = new Set<string>();
   // When each client last got data.
   private _lastAnswers: { [clientId: string]: number } = {};
   // The latest errors, for the diagnostics report. Never stored.
@@ -104,7 +108,29 @@ export class MyEnergiApp extends Homey.App {
       return scheduler;
     });
 
+    this.checkRemovedHubs().catch(this.logError);
+
     this.log(`Client init complete.`);
+  }
+
+  private async checkRemovedHubs() {
+    for (const driver of Object.values(this.homey.drivers.getDrivers())) {
+      for (const device of driver.getDevices())
+        await this.checkHubOfDevice(device);
+    }
+  }
+
+  /**
+   * A device of a hub that has been removed from the settings gets no data, so
+   * it is marked unavailable instead of keeping its old values.
+   */
+  public async checkHubOfDevice(device: Homey.Device) {
+    const clientId = device.getStoreValue('myenergiClientId');
+    if (this.clients[clientId])
+      return;
+    this._removedHubs.add(clientId);
+    await device.setUnavailable('The hub of this device is not in the app settings. Add it again, or remove the device and add it from another hub.')
+      .catch(this.logError);
   }
 
   private requestStatus(client: MyEnergi): Promise<unknown[]> {
@@ -179,11 +205,14 @@ export class MyEnergiApp extends Homey.App {
    * and available again on the first poll that returns data.
    */
   private async updateHubAvailability(clientId: string, ok: boolean) {
-    const maxFailures = 3;
+    // A hub that is back in the settings: the first answer, or the first failure,
+    // replaces the message about the removed hub.
+    if (this._removedHubs.delete(clientId))
+      this._failedPolls[clientId] = ok ? MAX_FAILED_POLLS : MAX_FAILED_POLLS - 1;
     const previous = this._failedPolls[clientId] || 0;
     const failures = ok ? 0 : previous + 1;
     this._failedPolls[clientId] = failures;
-    if (ok ? previous < maxFailures : failures !== maxFailures)
+    if (ok ? previous < MAX_FAILED_POLLS : failures !== MAX_FAILED_POLLS)
       return;
     if (ok) {
       this.log(`myenergi data for ${clientId} is back.`);
@@ -361,7 +390,7 @@ export class MyEnergiApp extends Homey.App {
    * @param body Credentials
    */
   public async validateCredentials(body: Credential): Promise<Response> {
-    const res = await this.checkCredential(this._apiBaseUrl, body.username, body.password).catch(this.logError);
+    const res = await this.checkCredential(body.apiBaseUrl || this._apiBaseUrl, body.username, body.password).catch(this.logError);
     return res ? { result: 'ok' } : { result: 'error' } as Response;
   }
 
