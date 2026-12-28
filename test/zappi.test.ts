@@ -131,6 +131,32 @@ describe('Zappi energy', () => {
 describe('Zappi charge mode memory', () => {
     const lastCommand = () => fake.hub.callsTo('setZappiChargeMode').at(-1);
 
+    it('keeps a new mode when the next status still has the old one', async () => {
+        const { device } = await start();
+        await device.setChargeMode(3);
+        await fake.publish('zappi', status({ zmo: 2 }));
+        assert.equal(device.getCapabilityValue('charge_mode'), '3');
+        await device.setChargerState(true);
+        assert.deepEqual(lastCommand(), [SERIAL, 3]);
+    });
+
+    it('does not turn on in Fast after a late status and a turn off', async () => {
+        const { device } = await start({ status: status({ zmo: 1 }) });
+        await device.setChargeMode(3);
+        await fake.publish('zappi', status({ zmo: 1 }));
+        await device.setChargerState(false);
+        await device.setChargerState(true);
+        assert.deepEqual(lastCommand(), [SERIAL, 3]);
+    });
+
+    it('follows the status again after a while', async () => {
+        const { device } = await start();
+        await device.setChargeMode(3);
+        clock.advance(31);
+        await fake.publish('zappi', status({ zmo: 2 }));
+        assert.equal(device.getCapabilityValue('charge_mode'), '2');
+    });
+
     it('turns on in the last mode also after a restart', async () => {
         const first = await start({ status: status({ zmo: 3 }) });
         const saved = first.device.getStoreValue('lastOnState');

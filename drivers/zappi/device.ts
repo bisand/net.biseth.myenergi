@@ -276,7 +276,9 @@ export class ZappiDevice extends MyEnergiDevice {
    * Assign and calculate values from Zappi.
    */
   private calculateValues(zappi: Zappi, initializing = false): void {
-    this._chargeMode = zappi.zmo;
+    // Shortly after a command, the status can still have the old charge mode.
+    if (Date.now() - this._chargeModeCommandedAt >= COMMAND_SETTLE_MS)
+      this._chargeMode = zappi.zmo;
     this._chargerStatus = zappi.pst as ZappiStatus;
     // Bit 0 of the lck bit field is "locked now"; the remaining bits are
     // lock settings (lock when plugged/unplugged, charge when locked).
@@ -506,9 +508,9 @@ export class ZappiDevice extends MyEnergiDevice {
       data.forEach((zappi: ZappiData) => {
         if (zappi && zappi.sno === this.deviceId) {
           try {
-            this.rememberOnState(zappi.zmo);
             // The first reading is not a change, so it starts no flows.
             this.calculateValues(zappi, !this._hasStatus);
+            this.rememberOnState(this._chargeMode);
             this.setCapabilityValues();
           } catch (error) {
             this.logError(error);
