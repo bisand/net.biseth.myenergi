@@ -368,7 +368,9 @@ export class EddiDevice extends MyEnergiDevice {
     this.log(`onoff: ${value} - ${opts}`);
     await this.setEddiMode(value);
     this.setCapabilityValue('onoff', value).catch(this.logError);
-    this.setCapabilityValue('heater_status', value ? `${this._lastHeaterStatus}` : `${EddiHeaterStatus.Stopped}`).catch(this.logError);
+    // The last status can be "stopped". Until the next reading it is then paused.
+    const onStatus = this._lastHeaterStatus === EddiHeaterStatus.Stopped ? EddiHeaterStatus.Paused : this._lastHeaterStatus;
+    this.setCapabilityValue('heater_status', `${value ? onStatus : EddiHeaterStatus.Stopped}`).catch(this.logError);
   }
 
   /**

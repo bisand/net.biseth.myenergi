@@ -103,6 +103,15 @@ describe('Eddi without data at start', () => {
     });
 });
 
+describe('Eddi switched on', () => {
+    it('does not keep showing stopped', async () => {
+        const { device } = await start({ status: status({ sta: 6 }) });
+        await fake.publish('eddi', status({ sta: 6 }));
+        await device.onCapabilityOnoff(true, {});
+        assert.equal(device.getCapabilityValue('heater_status'), '1');
+    });
+});
+
 describe('Eddi flow cards', () => {
     it('triggers when a probe reports a new temperature', async () => {
         await start();
