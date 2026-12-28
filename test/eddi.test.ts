@@ -110,6 +110,32 @@ describe('Eddi switched on', () => {
         await device.onCapabilityOnoff(true, {});
         assert.equal(device.getCapabilityValue('heater_status'), '1');
     });
+
+    const shown = (device: Awaited<ReturnType<typeof start>>['device']) =>
+        [device.getCapabilityValue('onoff'), device.getCapabilityValue('heater_status')];
+
+    it('stays on when the next status is still old', async () => {
+        const { device } = await start({ status: status({ sta: 6 }) });
+        await device.onCapabilityOnoff(true, {});
+        await fake.publish('eddi', status({ sta: 6 }));
+        assert.deepEqual(shown(device), [true, '1']);
+    });
+
+    it('stays off when the next status is still old', async () => {
+        const { device } = await start({ status: status({ sta: 3 }) });
+        await device.onCapabilityOnoff(false, {});
+        await fake.publish('eddi', status({ sta: 3 }));
+        assert.deepEqual(shown(device), [false, '6']);
+        assert.equal(device.getCapabilityValue('heater_1_name'), 'Tank 1: OFF');
+    });
+
+    it('follows the status again after a while', async () => {
+        const { device } = await start({ status: status({ sta: 6 }) });
+        await device.onCapabilityOnoff(true, {});
+        clock.advance(31);
+        await fake.publish('eddi', status({ sta: 6 }));
+        assert.deepEqual(shown(device), [false, '6']);
+    });
 });
 
 describe('Eddi flow cards', () => {
