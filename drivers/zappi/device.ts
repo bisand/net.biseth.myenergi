@@ -2,7 +2,7 @@ import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { AccountVehicle, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
 import { ZappiSettings } from '../../models/ZappiSettings';
-import { calculateEnergy, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, isCommandSuccessful } from '../../tools';
 import { ZappiDriver } from './driver';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
 import { ZappiChargeModeText } from './ZappiChargeModeText';
@@ -227,7 +227,9 @@ export class ZappiDevice extends MyEnergiDevice {
     this.updateCapability('evcharger_charging_state', evChargerChargingState).catch(this.logError);
     this.updateCapability('evcharger_charging', evChargerChargingState === 'plugged_in_charging').catch(this.logError);
 
-    const meter_power = calculateEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.getCapabilityValue('meter_power'), this.maxEnergyGapSeconds);
+    // Negative power can be shown, but the meter never goes down.
+    const { imported } = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastChargingPower, this._chargingPower, this.maxEnergyGapSeconds);
+    const meter_power = (this.getCapabilityValue('meter_power') || 0) + imported;
     this._lastChargingPower = this._chargingPower;
     this._lastEnergyCalculation = new Date();
 
