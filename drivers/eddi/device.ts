@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { EddiBoost, EddiMode, EddiHeaterStatus, Eddi } from 'myenergi-api';
 import { EddiSettings } from '../../models/EddiSettings';
-import { calculateEnergy, isCommandSuccessful } from '../../tools';
+import { calculateEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
 
@@ -35,6 +35,7 @@ export class EddiDevice extends MyEnergiDevice {
   private _powerCalculationModeSetToAuto!: boolean;
   // False until the hub has answered. Nothing is written before that.
   private _hasStatus = false;
+  private _modeCommandedAt = 0;
 
   private _lastEnergyCalculation: Date = new Date();
   private _lastCT1Power = 0;
@@ -60,7 +61,6 @@ export class EddiDevice extends MyEnergiDevice {
       const eddi = await this.readStatus<Eddi>();
       if (eddi) {
         this.calculateValues(eddi, true); // P=U*I -> I=P/U
-        this._lastHeaterStatus = this._heaterStatus;
       }
     } catch (error) {
       this.logError(error);
@@ -102,8 +102,11 @@ export class EddiDevice extends MyEnergiDevice {
   }
 
   private calculateValues(eddi: Eddi, initializing = false) {
-    this._onOff = (eddi.sta === EddiHeaterStatus.Stopped) ? EddiMode.Off : EddiMode.On;
-    this._heaterStatus = eddi.sta;
+    // Shortly after a command, the status can still have the old mode.
+    if (Date.now() - this._modeCommandedAt >= COMMAND_SETTLE_MS) {
+      this._onOff = (eddi.sta === EddiHeaterStatus.Stopped) ? EddiMode.Off : EddiMode.On;
+      this._heaterStatus = this._lastHeaterStatus = eddi.sta;
+    }
     this._ct1Power = eddi.ectp1 ? eddi.ectp1 : 0;
     this._ct2Power = eddi.ectp2 ? eddi.ectp2 : 0;
     this._ct3Power = eddi.ectp3 ? eddi.ectp3 : 0;
@@ -114,7 +117,7 @@ export class EddiDevice extends MyEnergiDevice {
     if (eddi.ht2) this._heater2BaseName = eddi.ht2;
     // hno is only the *selected* heater; it is actually heating only while
     // the Eddi is diverting or boosting.
-    const heating = eddi.sta === EddiHeaterStatus.Diverting || eddi.sta === EddiHeaterStatus.Boost;
+    const heating = this._heaterStatus === EddiHeaterStatus.Diverting || this._heaterStatus === EddiHeaterStatus.Boost;
     this._heater1Name = this._heater1BaseName + (heating && eddi.hno === 1 ? ': ON' : ': OFF');
     this._heater2Name = this._heater2BaseName + (heating && eddi.hno === 2 ? ': ON' : ': OFF');
     this._systemVoltage = eddi.vol ? (eddi.vol / 10) : 0;
@@ -297,7 +300,6 @@ export class EddiDevice extends MyEnergiDevice {
       data.forEach((eddi: EddiData) => {
         if (eddi && eddi.sno === this.deviceId) {
           try {
-            this._lastHeaterStatus = eddi.sta;
             // The first reading is not a change, so it starts no flows.
             this.calculateValues(eddi, !this._hasStatus);
             this.setCapabilityValues();
@@ -370,7 +372,11 @@ export class EddiDevice extends MyEnergiDevice {
     this.setCapabilityValue('onoff', value).catch(this.logError);
     // The last status can be "stopped". Until the next reading it is then paused.
     const onStatus = this._lastHeaterStatus === EddiHeaterStatus.Stopped ? EddiHeaterStatus.Paused : this._lastHeaterStatus;
-    this.setCapabilityValue('heater_status', `${value ? onStatus : EddiHeaterStatus.Stopped}`).catch(this.logError);
+    // Kept also in the fields, so that a status shows the same values.
+    this._onOff = value ? EddiMode.On : EddiMode.Off;
+    this._heaterStatus = value ? onStatus : EddiHeaterStatus.Stopped;
+    this._modeCommandedAt = Date.now();
+    this.setCapabilityValue('heater_status', `${this._heaterStatus}`).catch(this.logError);
   }
 
   /**
