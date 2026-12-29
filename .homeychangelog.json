@@ -181,5 +181,8 @@
   },
   "2.5.0": {
     "en": "Zappi flows now also start for changes made outside Homey, such as in the myenergi app, on the charger or by a schedule. \"Charging started\" and \"Charging stopped\" follow whether the car is actually charging, so they can run each time Eco or Eco+ pauses and resumes. \"Charge mode changed\" also runs when you change the mode or turn the charger on or off in Homey. Flows now show an error when a command fails. No energy is added for periods without data. Each hub uses its own update interval. The settings page is tidier and supports dark mode. If you remove a hub with letters such as å, ä or ö in its name and add it again, its devices must be added again too."
+  },
+  "2.6.0": {
+    "en": "New dashboard widget for the Zappi, with buttons to change the charge mode. Zappi: after a restart of the app, turning it on no longer starts Fast charging when another mode was used last. A new charge mode or boost, and turning the Eddi on or off, no longer jumps back for a short while. Eddi: in the heater role, the energy meter now counts the diverted energy. Libbi: energy is split correctly when the battery changes between charging and discharging. If you rename a hub in the app settings, its devices now keep working. The devices of a removed hub show as unavailable until you add the hub again. The settings page can create a diagnostics report for bug reports, without serial numbers, names or API keys."
   }
 }
