@@ -143,6 +143,10 @@ export class LibbiDevice extends MyEnergiDevice {
   private async syncAccountCapabilities(): Promise<void> {
     if (this._isSolar || this._syncingAccountCapabilities)
       return;
+    // A hub that is missing from the settings says nothing about the account,
+    // and removing the capabilities would break the flows that use them.
+    if (!(this.homey.app as MyEnergiApp).clients[this.myenergiClientId])
+      return;
     const enabled = !!this.accountClient;
     const accountCapabilities = (this.driver as LibbiDriver).accountCapabilities;
     if (accountCapabilities.every(cap => this.hasCapability(cap) === enabled))

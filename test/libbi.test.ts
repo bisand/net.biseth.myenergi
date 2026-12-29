@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { createDevice, createHomey, FakeHomey, SERIAL, useFakeClock } from './support/harness';
+import { CLIENT_ID, createDevice, createHomey, FakeHomey, SERIAL, useFakeClock } from './support/harness';
 import { getFakeLibbiData } from '../tools';
 
 function status(changes: object = {}) {
@@ -63,6 +63,20 @@ describe('Libbi', () => {
         await fake.publish('libbi', status({ div: -3000, sta: 6 }));
         assert.equal(round(device.getCapabilityValue('meter_power.charged') - charged), 0.0125);
         assert.equal(round(device.getCapabilityValue('meter_power.discharged')), 0.0125);
+    });
+
+    it('removes the account capabilities when the hub has no account sign-in', async () => {
+        const { device } = await start({ capabilities: driver => [...driver.capabilities, ...driver.accountCapabilities] });
+        assert.equal(device.hasCapability('libbi_charge_from_grid'), false);
+        assert.equal(device.hasCapability('libbi_charge_target'), false);
+    });
+
+    it('keeps the account capabilities while the hub is not in the settings', async () => {
+        delete (fake.homey.app.clients as { [id: string]: unknown })[CLIENT_ID];
+        const { device } = await start({ capabilities: driver => [...driver.capabilities, ...driver.accountCapabilities] });
+        await fake.publish('libbi', status());
+        assert.equal(device.hasCapability('libbi_charge_from_grid'), true);
+        assert.equal(device.hasCapability('libbi_charge_target'), true);
     });
 
     it('does not count negative generation on the solar device', async () => {
