@@ -97,6 +97,11 @@
   "homepage": "https://github.com/bisand/net.biseth.myenergi",
   "support": "https://github.com/bisand/net.biseth.myenergi/issues",
   "contributors": {
+    "developers": [
+      {
+        "name": "Ted Dÿring"
+      }
+    ],
     "translators": [
       {
         "name": "Michel van Spijk"
