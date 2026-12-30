@@ -56,10 +56,54 @@
             background: #2bcc64;
         }
 
-        #zappi .modes {
+        #zappi .modes,
+        #zappi .boost-controls {
             display: flex;
             gap: 6px;
+            margin-top: 8px;
+        }
+
+        #zappi .modes {
             margin-top: 14px;
+        }
+
+        #zappi .boost-input {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0 10px;
+            border-radius: 10px;
+            background: rgba(128, 128, 128, 0.14);
+        }
+
+        #zappi input {
+            width: 3.5em !important;
+            min-width: 0 !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 9px 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: inherit !important;
+            font: inherit !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            line-height: 1.4 !important;
+            letter-spacing: normal !important;
+            text-align: right !important;
+            text-transform: none !important;
+            -webkit-appearance: none !important;
+            appearance: none !important;
+        }
+
+        #zappi input:disabled {
+            opacity: 0.5 !important;
+        }
+
+        #zappi .hint {
+            margin-top: 6px;
         }
 
         #zappi button {
@@ -125,6 +169,15 @@
                 <button type="button" data-mode="ECO_PLUS" data-value="3"></button>
                 <button type="button" data-mode="OFF" data-value="4"></button>
             </div>
+            <div class="boost-controls">
+                <div class="boost-input">
+                    <input type="number" id="boostKwh" min="1" max="200" step="1" inputmode="numeric" />
+                    <span class="muted">kWh</span>
+                </div>
+                <button type="button" id="boostStart"></button>
+                <button type="button" id="boostStop" hidden></button>
+            </div>
+            <div class="muted hint" id="boostHint" hidden></div>
         </div>
         <div class="error" id="error" hidden></div>
     </div>
@@ -134,8 +187,8 @@
             // How often the values are read from the device. This does not
             // cause any requests to myenergi.
             const REFRESH_MS = 5000;
-            // How long a failed mode change stays on screen.
-            const MODE_ERROR_MS = 15000;
+            // How long a failed action stays on screen.
+            const ACTION_ERROR_MS = 15000;
             const $ = id => document.getElementById(id);
             const t = (key, tokens) => Homey.__(`widget.${key}`, tokens);
             // The item chosen in the autocomplete setting, see ZappiDriver.
@@ -143,8 +196,10 @@
             const buttons = document.querySelectorAll('[data-mode]');
             const number = value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
             let busy = false;
+            let boostEdited = false;
             let height = 0;
-            let modeErrorUntil = 0;
+            let lastState = null;
+            let actionErrorUntil = 0;
 
             function showError(text) {
                 $('error').textContent = text || '';
@@ -160,7 +215,35 @@
                 }
             }
 
+            function updateControls() {
+                const available = Boolean(lastState && lastState.available);
+                buttons.forEach(button => {
+                    button.disabled = !available || busy;
+                });
+                const boostInput = $('boostKwh');
+                boostInput.disabled = !available || busy;
+                const kwh = Number(boostInput.value);
+                const tooSmall = Boolean(lastState && Number.isFinite(kwh) && kwh > 0 && kwh <= lastState.energy);
+                const boostInvalid = !Number.isFinite(kwh) || kwh <= 0 || tooSmall;
+                $('boostStart').disabled = !available || busy || boostInvalid;
+
+                const hasBoost = Boolean(lastState && lastState.boost);
+                $('boostStop').hidden = !hasBoost;
+                const stopBlockedByOff = Boolean(hasBoost && lastState.mode === '4');
+                $('boostStop').disabled = !available || busy || stopBlockedByOff;
+
+                const hints = [];
+                if (available && tooSmall)
+                    hints.push(t('boostTooSmall', { energy: number(lastState.energy) }));
+                if (available && stopBlockedByOff)
+                    hints.push(t('boostStopOff'));
+                $('boostHint').textContent = hints.join(' ');
+                $('boostHint').hidden = hints.length === 0;
+                resize();
+            }
+
             function render(state) {
+                lastState = state;
                 $('name').textContent = state.name;
                 $('status').textContent = state.available ? t(`status.${state.status}`) : t('unavailable');
                 const charging = state.status === 'CHARGING' || state.status === 'BOOSTING';
@@ -180,10 +263,20 @@
                 buttons.forEach(button => {
                     button.textContent = t(`mode.${button.dataset.mode}`);
                     button.setAttribute('aria-pressed', `${button.dataset.value === state.mode}`);
-                    button.disabled = !state.available;
                 });
+                $('boostKwh').setAttribute('aria-label', t('boostKwh'));
+                $('boostStart').textContent = t('boostStart');
+                $('boostStop').textContent = t('boostStop');
+                if (!boostEdited) {
+                    const current = Number($('boostKwh').value);
+                    if (!$('boostKwh').value || !Number.isFinite(current) || current <= state.energy) {
+                        const minTarget = Math.ceil(state.energy + 1);
+                        const activeTarget = state.boost && state.boost.target > state.energy ? Math.ceil(state.boost.target) : 0;
+                        $('boostKwh').value = `${Math.max(10, minTarget, activeTarget)}`;
+                    }
+                }
                 $('content').hidden = false;
-                resize();
+                updateControls();
             }
 
             async function refresh() {
@@ -191,37 +284,63 @@
                     return;
                 try {
                     const state = await Homey.api('GET', `/?zappiId=${encodeURIComponent(zappiId)}`);
-                    // A mode was chosen while waiting, so this answer is old.
+                    // An action was started while waiting, so this answer is old.
                     if (busy)
                         return;
-                    if (Date.now() >= modeErrorUntil)
+                    if (Date.now() >= actionErrorUntil)
                         showError('');
                     render(state);
                 } catch (error) {
                     // The values may belong to a Zappi that is gone.
                     $('content').hidden = true;
-                    modeErrorUntil = 0;
+                    $('boostHint').hidden = true;
+                    lastState = null;
+                    actionErrorUntil = 0;
                     showError(t('failed'));
                 }
             }
 
-            buttons.forEach(button => button.addEventListener('click', async () => {
+            async function runAction(method, path, body, errorKey) {
                 if (busy)
                     return;
                 busy = true;
                 Homey.hapticFeedback();
-                modeErrorUntil = 0;
+                actionErrorUntil = 0;
                 showError('');
-                buttons.forEach(other => { other.disabled = true; });
+                updateControls();
                 try {
-                    render(await Homey.api('POST', '/mode', { zappiId, mode: button.dataset.mode }));
+                    const state = await Homey.api(method, path, body);
+                    busy = false;
+                    render(state);
                 } catch (error) {
-                    buttons.forEach(other => { other.disabled = false; });
-                    modeErrorUntil = Date.now() + MODE_ERROR_MS;
-                    showError(t('modeFailed'));
+                    busy = false;
+                    updateControls();
+                    actionErrorUntil = Date.now() + ACTION_ERROR_MS;
+                    showError(t(errorKey));
                 }
-                busy = false;
+            }
+
+            $('boostKwh').addEventListener('input', () => {
+                boostEdited = true;
+                updateControls();
+            });
+
+            buttons.forEach(button => button.addEventListener('click', () => {
+                runAction('POST', '/mode', { zappiId, mode: button.dataset.mode }, 'modeFailed');
             }));
+
+            $('boostStart').addEventListener('click', () => {
+                const kwh = Number($('boostKwh').value);
+                if (!lastState || !Number.isFinite(kwh) || kwh <= 0 || kwh <= lastState.energy)
+                    return;
+                runAction('POST', '/boost', { zappiId, kwh }, 'boostFailed');
+            });
+
+            $('boostStop').addEventListener('click', () => {
+                if (!lastState || !lastState.boost || lastState.mode === '4')
+                    return;
+                runAction('POST', '/boost/stop', { zappiId }, 'boostFailed');
+            });
 
             const start = async () => {
                 if (zappiId) {
