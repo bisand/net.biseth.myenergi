@@ -225,6 +225,16 @@ export class ZappiDriver extends MyEnergiDriver {
       await dev.setPhaseSetting(args.phase_setting);
     });
 
+    const setBatterySupplyAction = this.homey.flow.getActionCard('set_battery_supply');
+    setBatterySupplyAction.registerRunListener(async (args) => {
+      const dev: ZappiDevice = args.device;
+      if (!dev) {
+        this.logError('Unable to detect device on flow: set_battery_supply');
+        return;
+      }
+      await dev.setBatterySupply(args.battery_supply === 'on');
+    });
+
     const setMinimumGreenLevelAction = this.homey.flow.getActionCard('set_minimum_green_level');
     setMinimumGreenLevelAction.registerRunListener(async (args, state) => {
       const dev: ZappiDevice = args.device;

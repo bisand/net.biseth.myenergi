@@ -2,7 +2,7 @@ import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { AccountVehicle, MyEnergiAccount, Zappi, ZappiBoostMode, ZappiChargeMode, ZappiPhaseSetting, ZappiStatus } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
 import { ZappiSettings } from '../../models/ZappiSettings';
-import { calculateDirectionalEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, COMMAND_SETTLE_MS, HUB_TIMEOUT_MS, isCommandSuccessful, withTimeout } from '../../tools';
 import { ZappiDriver } from './driver';
 import { EnergyGap, HISTORY_DELAY, MAX_GAP, readGapHistory, toWholeHours } from '../../services/EnergyBackfill';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
@@ -953,6 +953,27 @@ export class ZappiDevice extends MyEnergiDevice {
         ? this.homey.__('errors.phaseFailedReason', { reason: serverReason })
         : this.homey.__('errors.phaseFailed');
       throw new Error(message, { cause: error });
+    }
+  }
+
+  /**
+   * Allow or stop a Libbi from supplying this Zappi.
+   * @param allowed Whether the car may charge from the Libbi
+   */
+  public async setBatterySupply(allowed: boolean): Promise<void> {
+    try {
+      const client = this.myenergiClient;
+      if (!client)
+        throw new Error('The hub of this Zappi is not in the app settings.');
+      // shortcut: uses the private request of myenergi-api, add a method there before this is released
+      const url = new URL(`/cgi-batt-discharge-Z${this.deviceId}-${allowed}`, client['_config'].base_url);
+      const answer: string = await withTimeout<string>(client['_digest'].get(url), HUB_TIMEOUT_MS);
+      if (!isCommandSuccessful(JSON.parse(answer)))
+        throw new Error(answer);
+      this.log(`Libbi may supply the Zappi: ${allowed}`);
+    } catch (error) {
+      this.logError(`Setting whether the Libbi may supply the Zappi to ${allowed} failed:\n${error}`);
+      throw new Error('Setting whether the Libbi may supply the Zappi failed.', { cause: error });
     }
   }
 

@@ -1214,11 +1214,11 @@
           "de": "Libbi-Modus auf [[libbi_mode]] einstellen"
         },
         "hint": {
-          "en": "Change the Libbi operating mode. Only Normal, Stopped and Export can be set through the myenergi API.",
-          "no": "Endre Libbi-driftsmodus. Kun Normal, Stoppet og Eksport kan settes via myenergi-APIet.",
-          "nl": "Wijzig de Libbi-bedrijfsmodus. Alleen Normaal, Gestopt en Exporteren kunnen via de myenergi-API worden ingesteld.",
-          "sv": "Ändra Libbis driftläge. Endast Normal, Stoppad och Export kan ställas in via myenergi-API:et.",
-          "de": "Ändert den Libbi-Betriebsmodus. Nur Normal, Gestoppt und Export können über die myenergi-API eingestellt werden."
+          "en": "Change the Libbi operating mode. Normal, Stopped and Export work. The experimental modes may do nothing or make the Libbi charge or discharge, so watch it and set it back to Normal afterwards.",
+          "no": "Endre Libbi-driftsmodus. Normal, Stoppet og Eksport fungerer. De eksperimentelle modusene kan være uten virkning eller få Libbi til å lade eller lade ut, så følg med og sett den tilbake til Normal etterpå.",
+          "nl": "Wijzig de Libbi-bedrijfsmodus. Normaal, Gestopt en Exporteren werken. De experimentele modi doen misschien niets of laten de Libbi laden of ontladen. Houd hem dus in de gaten en zet hem daarna terug op Normaal.",
+          "sv": "Ändra Libbis driftläge. Normal, Stoppad och Export fungerar. De experimentella lägena kan vara utan verkan eller få Libbi att ladda eller ladda ur, så håll koll och ställ tillbaka den till Normal efteråt.",
+          "de": "Ändert den Libbi-Betriebsmodus. Normal, Gestoppt und Export funktionieren. Die experimentellen Modi bewirken vielleicht nichts oder lassen den Libbi laden oder entladen. Beobachte ihn daher und stelle ihn danach wieder auf Normal."
         },
         "args": [
           {
@@ -1272,6 +1272,36 @@
                   "nl": "Exporteren",
                   "sv": "Export",
                   "de": "Export"
+                }
+              },
+              {
+                "id": "CAPTURE",
+                "label": {
+                  "en": "Capture (experimental)",
+                  "no": "Fangst (eksperimentell)",
+                  "nl": "Vastleggen (experimenteel)",
+                  "sv": "Fånga (experimentellt)",
+                  "de": "Erfassen (experimentell)"
+                }
+              },
+              {
+                "id": "MATCH",
+                "label": {
+                  "en": "Match (experimental)",
+                  "no": "Tilpass (eksperimentell)",
+                  "nl": "Matchen (experimenteel)",
+                  "sv": "Matcha (experimentellt)",
+                  "de": "Angleichen (experimentell)"
+                }
+              },
+              {
+                "id": "CHARGE",
+                "label": {
+                  "en": "Charge (experimental)",
+                  "no": "Lading (eksperimentell)",
+                  "nl": "Opladen (experimenteel)",
+                  "sv": "Laddning (experimentellt)",
+                  "de": "Laden (experimentell)"
                 }
               }
             ]
@@ -1789,6 +1819,70 @@
                   "nl": "3-fase",
                   "sv": "Trefas",
                   "de": "Dreiphasig"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "set_battery_supply",
+        "title": {
+          "en": "Let the Libbi supply the Zappi (experimental)",
+          "no": "La Libbi forsyne Zappi (eksperimentell)",
+          "nl": "Laat de Libbi de Zappi voeden (experimenteel)",
+          "sv": "Låt Libbi försörja Zappi (experimentellt)",
+          "de": "Libbi darf den Zappi versorgen (experimentell)"
+        },
+        "titleFormatted": {
+          "en": "Turn Libbi supply to the Zappi [[battery_supply]] (experimental)",
+          "no": "Slå forsyning fra Libbi til Zappi [[battery_supply]] (eksperimentell)",
+          "nl": "Schakel voeding van de Zappi door de Libbi [[battery_supply]] (experimenteel)",
+          "sv": "Slå [[battery_supply]] försörjning från Libbi till Zappi (experimentellt)",
+          "de": "Versorgung des Zappi durch den Libbi [[battery_supply]]schalten (experimentell)"
+        },
+        "hint": {
+          "en": "Whether the car may charge from the Libbi. Needs a Libbi on the same hub. The house can still use the battery.",
+          "no": "Om bilen kan lade fra Libbi. Krever en Libbi på samme hub. Huset kan fortsatt bruke batteriet.",
+          "nl": "Of de auto uit de Libbi mag laden. Vereist een Libbi op dezelfde hub. Het huis kan de batterij nog steeds gebruiken.",
+          "sv": "Om bilen får ladda från Libbi. Kräver en Libbi på samma hubb. Huset kan fortfarande använda batteriet.",
+          "de": "Ob das Auto aus dem Libbi laden darf. Erfordert einen Libbi am selben Hub. Das Haus kann die Batterie weiterhin nutzen."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=zappi"
+          },
+          {
+            "type": "dropdown",
+            "name": "battery_supply",
+            "title": {
+              "en": "Libbi supply",
+              "no": "Forsyning fra Libbi",
+              "nl": "Voeding door de Libbi",
+              "sv": "Försörjning från Libbi",
+              "de": "Versorgung durch den Libbi"
+            },
+            "values": [
+              {
+                "id": "on",
+                "label": {
+                  "en": "on",
+                  "no": "på",
+                  "nl": "in",
+                  "sv": "på",
+                  "de": "ein"
+                }
+              },
+              {
+                "id": "off",
+                "label": {
+                  "en": "off",
+                  "no": "av",
+                  "nl": "uit",
+                  "sv": "av",
+                  "de": "aus"
                 }
               }
             ]

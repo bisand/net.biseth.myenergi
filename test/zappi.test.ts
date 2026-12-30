@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
+import { CLIENT_ID, createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
 import { getFakeZappiData } from '../tools';
 import { ZappiBoostModeText } from '../drivers/zappi/ZappiBoostModeText';
 
@@ -561,6 +561,21 @@ describe('Zappi action cards', () => {
         const device = await action('set_phase_setting', { phase_setting: 'THREE_PHASE' });
         assert.equal(fake.hub.callsTo('setZappiPhaseSetting').length, 1);
         assert.equal(device.getCapabilityValue('zappi_phase_setting'), 'THREE_PHASE');
+    });
+
+    it('sets whether a Libbi may supply the Zappi', async () => {
+        const { device } = await start();
+        const urls: string[] = [];
+        let answer = '{"status":0}';
+        (fake.homey.app.clients[CLIENT_ID] as any)._digest = { get: async (url: URL) => { urls.push(url.pathname); return answer; } };
+        const run = (battery_supply: string) => fake.flow.getActionCard('set_battery_supply').run({ device, battery_supply });
+        await run('off');
+        await run('on');
+        assert.deepEqual(urls, [`/cgi-batt-discharge-Z${SERIAL}-false`, `/cgi-batt-discharge-Z${SERIAL}-true`]);
+        answer = '{"status":-2}';
+        await assert.rejects(run('off'), /failed/);
+        answer = '<html>';
+        await assert.rejects(run('off'), /failed/);
     });
 
     it('sets the minimum green level', async () => {

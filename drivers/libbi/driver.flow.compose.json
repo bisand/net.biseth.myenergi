@@ -51,11 +51,11 @@
                 "de": "Libbi-Modus auf [[libbi_mode]] einstellen"
             },
             "hint": {
-                "en": "Change the Libbi operating mode. Only Normal, Stopped and Export can be set through the myenergi API.",
-                "no": "Endre Libbi-driftsmodus. Kun Normal, Stoppet og Eksport kan settes via myenergi-APIet.",
-                "nl": "Wijzig de Libbi-bedrijfsmodus. Alleen Normaal, Gestopt en Exporteren kunnen via de myenergi-API worden ingesteld.",
-                "sv": "Ändra Libbis driftläge. Endast Normal, Stoppad och Export kan ställas in via myenergi-API:et.",
-                "de": "Ändert den Libbi-Betriebsmodus. Nur Normal, Gestoppt und Export können über die myenergi-API eingestellt werden."
+                "en": "Change the Libbi operating mode. Normal, Stopped and Export work. The experimental modes may do nothing or make the Libbi charge or discharge, so watch it and set it back to Normal afterwards.",
+                "no": "Endre Libbi-driftsmodus. Normal, Stoppet og Eksport fungerer. De eksperimentelle modusene kan være uten virkning eller få Libbi til å lade eller lade ut, så følg med og sett den tilbake til Normal etterpå.",
+                "nl": "Wijzig de Libbi-bedrijfsmodus. Normaal, Gestopt en Exporteren werken. De experimentele modi doen misschien niets of laten de Libbi laden of ontladen. Houd hem dus in de gaten en zet hem daarna terug op Normaal.",
+                "sv": "Ändra Libbis driftläge. Normal, Stoppad och Export fungerar. De experimentella lägena kan vara utan verkan eller få Libbi att ladda eller ladda ur, så håll koll och ställ tillbaka den till Normal efteråt.",
+                "de": "Ändert den Libbi-Betriebsmodus. Normal, Gestoppt und Export funktionieren. Die experimentellen Modi bewirken vielleicht nichts oder lassen den Libbi laden oder entladen. Beobachte ihn daher und stelle ihn danach wieder auf Normal."
             },
             "args": [
                 {
@@ -104,6 +104,36 @@
                                 "nl": "Exporteren",
                                 "sv": "Export",
                                 "de": "Export"
+                            }
+                        },
+                        {
+                            "id": "CAPTURE",
+                            "label": {
+                                "en": "Capture (experimental)",
+                                "no": "Fangst (eksperimentell)",
+                                "nl": "Vastleggen (experimenteel)",
+                                "sv": "Fånga (experimentellt)",
+                                "de": "Erfassen (experimentell)"
+                            }
+                        },
+                        {
+                            "id": "MATCH",
+                            "label": {
+                                "en": "Match (experimental)",
+                                "no": "Tilpass (eksperimentell)",
+                                "nl": "Matchen (experimenteel)",
+                                "sv": "Matcha (experimentellt)",
+                                "de": "Angleichen (experimentell)"
+                            }
+                        },
+                        {
+                            "id": "CHARGE",
+                            "label": {
+                                "en": "Charge (experimental)",
+                                "no": "Lading (eksperimentell)",
+                                "nl": "Opladen (experimenteel)",
+                                "sv": "Laddning (experimentellt)",
+                                "de": "Laden (experimentell)"
                             }
                         }
                     ]

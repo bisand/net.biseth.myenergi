@@ -138,9 +138,28 @@ describe('Libbi flow cards', () => {
         assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'NORMAL');
     });
 
-    it('refuses a mode that the API cannot set', async () => {
+    it('sends an experimental mode, and shows only what the Libbi reports', async () => {
         const { device } = await start();
-        await assert.rejects(fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'MATCH' }), /can not be set/);
+        const send = (libbi_mode: string) => fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode });
+        await send('CAPTURE');
+        await send('MATCH');
+        await send('CHARGE');
+        assert.deepEqual(fake.hub.callsTo('setLibbiMode'), [[SERIAL, 2], [SERIAL, 3], [SERIAL, 4]]);
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'NORMAL');
+        await fake.publish('libbi', status({ lmo: 'CHARGE' }));
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'CHARGE');
+    });
+
+    it('fails when myenergi refuses an experimental mode', async () => {
+        const { device } = await start();
+        fake.hub.answers.setLibbiMode = () => ({ status: -2 });
+        await assert.rejects(fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'MATCH' }), /failed/);
+    });
+
+    it('refuses the experimental modes and unknown modes outside the flow card', async () => {
+        const { device } = await start();
+        await assert.rejects(device.setMode('MATCH'), /can not be set/);
+        await assert.rejects(device.setMode('OTHER', true), /can not be set/);
         assert.equal(fake.hub.callsTo('setLibbiMode').length, 0);
     });
 

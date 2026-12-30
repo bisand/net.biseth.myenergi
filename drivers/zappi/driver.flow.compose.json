@@ -287,6 +287,65 @@
             ]
         },
         {
+            "id": "set_battery_supply",
+            "title": {
+                "en": "Let the Libbi supply the Zappi (experimental)",
+                "no": "La Libbi forsyne Zappi (eksperimentell)",
+                "nl": "Laat de Libbi de Zappi voeden (experimenteel)",
+                "sv": "Låt Libbi försörja Zappi (experimentellt)",
+                "de": "Libbi darf den Zappi versorgen (experimentell)"
+            },
+            "titleFormatted": {
+                "en": "Turn Libbi supply to the Zappi [[battery_supply]] (experimental)",
+                "no": "Slå forsyning fra Libbi til Zappi [[battery_supply]] (eksperimentell)",
+                "nl": "Schakel voeding van de Zappi door de Libbi [[battery_supply]] (experimenteel)",
+                "sv": "Slå [[battery_supply]] försörjning från Libbi till Zappi (experimentellt)",
+                "de": "Versorgung des Zappi durch den Libbi [[battery_supply]]schalten (experimentell)"
+            },
+            "hint": {
+                "en": "Whether the car may charge from the Libbi. Needs a Libbi on the same hub. The house can still use the battery.",
+                "no": "Om bilen kan lade fra Libbi. Krever en Libbi på samme hub. Huset kan fortsatt bruke batteriet.",
+                "nl": "Of de auto uit de Libbi mag laden. Vereist een Libbi op dezelfde hub. Het huis kan de batterij nog steeds gebruiken.",
+                "sv": "Om bilen får ladda från Libbi. Kräver en Libbi på samma hubb. Huset kan fortfarande använda batteriet.",
+                "de": "Ob das Auto aus dem Libbi laden darf. Erfordert einen Libbi am selben Hub. Das Haus kann die Batterie weiterhin nutzen."
+            },
+            "args": [
+                {
+                    "type": "dropdown",
+                    "name": "battery_supply",
+                    "title": {
+                        "en": "Libbi supply",
+                        "no": "Forsyning fra Libbi",
+                        "nl": "Voeding door de Libbi",
+                        "sv": "Försörjning från Libbi",
+                        "de": "Versorgung durch den Libbi"
+                    },
+                    "values": [
+                        {
+                            "id": "on",
+                            "label": {
+                                "en": "on",
+                                "no": "på",
+                                "nl": "in",
+                                "sv": "på",
+                                "de": "ein"
+                            }
+                        },
+                        {
+                            "id": "off",
+                            "label": {
+                                "en": "off",
+                                "no": "av",
+                                "nl": "uit",
+                                "sv": "av",
+                                "de": "aus"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "id": "set_boost_mode",
             "title": {
                 "en": "Set boost mode",

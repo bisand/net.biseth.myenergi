@@ -40,6 +40,14 @@ const DISCHARGING_STATES = [6, 8];
 // The charge from grid setup rarely changes, and comes from a separate API.
 const CHARGE_SETUP_REFRESH_INTERVAL = 5 * 60 * 1000;
 
+// Modes the Libbi reports, with their number in the myenergi API. Whether they can
+// be set is unknown. Only the flow card sends them, to find out.
+const EXPERIMENTAL_MODES: { [mode: string]: number } = {
+  [LibbiModeText.Capture]: 2,
+  [LibbiModeText.Match]: 3,
+  [LibbiModeText.Charge]: 4,
+};
+
 export class LibbiDevice extends MyEnergiDevice {
 
   protected readonly deviceType = 'libbi';
@@ -309,11 +317,13 @@ export class LibbiDevice extends MyEnergiDevice {
   }
 
   /**
-   * Set the Libbi operating mode. Only Normal, Stopped and Export can be
-   * set through the myenergi API.
+   * Set the Libbi operating mode. Only Normal, Stopped and Export are known
+   * to work through the myenergi API.
    * @param modeText @type LibbiModeText
+   * @param allowExperimental Also send the modes that may not work
    */
-  public async setMode(modeText: LibbiModeText | string): Promise<void> {
+  public async setMode(modeText: LibbiModeText | string, allowExperimental = false): Promise<void> {
+    const experimentalMode = allowExperimental ? EXPERIMENTAL_MODES[modeText] : undefined;
     let mode: LibbiMode;
     switch (modeText) {
       case LibbiModeText.Normal:
@@ -326,12 +336,21 @@ export class LibbiDevice extends MyEnergiDevice {
         mode = LibbiMode.Export;
         break;
       default:
+        if (experimentalMode !== undefined) {
+          mode = experimentalMode;
+          break;
+        }
         throw new Error(this.homey.__('errors.libbiModeUnsupported', { mode: modeText }));
     }
     try {
       const result = await this.myenergiClient?.setLibbiMode(this.deviceId, mode);
       if (!isCommandSuccessful(result)) {
         throw new Error(JSON.stringify(result));
+      }
+      if (experimentalMode !== undefined) {
+        // An accepted command can still be ignored, so only show what the Libbi reports.
+        this.log(`Libbi mode ${modeText} sent`);
+        return;
       }
       this._mode = modeText as LibbiModeText;
       this._modeCommandedAt = Date.now();

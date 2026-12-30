@@ -74,7 +74,7 @@ export class LibbiDriver extends MyEnergiDriver {
       }
       dev.log(`Libbi Mode: ${args.libbi_mode}`);
       dev.log(`State: ${state}`);
-      await dev.setMode(args.libbi_mode);
+      await dev.setMode(args.libbi_mode, true);
     });
 
     const setChargeFromGridAction = this.homey.flow.getActionCard('set_libbi_charge_from_grid');
