@@ -171,7 +171,7 @@
             </div>
             <div class="boost-controls">
                 <div class="boost-input">
-                    <input type="number" id="boostKwh" min="1" max="200" step="1" inputmode="numeric" />
+                    <input type="number" id="boostKwh" min="1" max="100" step="1" inputmode="numeric" />
                     <span class="muted">kWh</span>
                 </div>
                 <button type="button" id="boostStart"></button>
@@ -189,6 +189,10 @@
             const REFRESH_MS = 5000;
             // How long a failed action stays on screen.
             const ACTION_ERROR_MS = 15000;
+            const MIN_BOOST_KWH = 1;
+            const MAX_BOOST_KWH = 100;
+            const MODE_FAST = '1';
+            const MODE_OFF = '4';
             const $ = id => document.getElementById(id);
             const t = (key, tokens) => Homey.__(`widget.${key}`, tokens);
             // The item chosen in the autocomplete setting, see ZappiDriver.
@@ -215,34 +219,72 @@
                 }
             }
 
+            function suggestedBoostKwh(state) {
+                return Math.min(MAX_BOOST_KWH, Math.max(10, Math.ceil(state.energy + 1)));
+            }
+
+            function parseBoostKwh(input) {
+                if (input.validity && input.validity.badInput)
+                    return NaN;
+                const text = input.value.trim();
+                if (!text)
+                    return null;
+                if (!/^\d+$/.test(text))
+                    return NaN;
+                const value = Number(text);
+                return Number.isInteger(value) && value >= MIN_BOOST_KWH && value <= MAX_BOOST_KWH ? value : NaN;
+            }
+
             function updateControls() {
                 const available = Boolean(lastState && lastState.available);
+                const mode = lastState ? lastState.mode : null;
+                const blockedByFast = mode === MODE_FAST;
+                const blockedByOff = mode === MODE_OFF;
+                const blockedByMode = blockedByFast || blockedByOff;
+
                 buttons.forEach(button => {
                     button.disabled = !available || busy;
                 });
                 const boostInput = $('boostKwh');
-                boostInput.disabled = !available || busy;
-                const kwh = Number(boostInput.value);
-                const tooSmall = Boolean(lastState && Number.isFinite(kwh) && kwh > 0 && kwh <= lastState.energy);
-                const boostInvalid = !Number.isFinite(kwh) || kwh <= 0 || tooSmall;
+                boostInput.disabled = !available || busy || blockedByMode;
+                const kwh = parseBoostKwh(boostInput);
+                const invalidKwh = Number.isNaN(kwh);
+                const tooSmall = Boolean(lastState && kwh !== null && !invalidKwh && kwh <= lastState.energy);
+                const boostInvalid = blockedByMode || kwh === null || invalidKwh || tooSmall;
                 $('boostStart').disabled = !available || busy || boostInvalid;
 
                 const hasBoost = Boolean(lastState && lastState.boost);
                 $('boostStop').hidden = !hasBoost;
-                const stopBlockedByOff = Boolean(hasBoost && lastState.mode === '4');
+                const stopBlockedByOff = Boolean(hasBoost && blockedByOff);
                 $('boostStop').disabled = !available || busy || stopBlockedByOff;
 
-                const hints = [];
-                if (available && tooSmall)
-                    hints.push(t('boostTooSmall', { energy: number(lastState.energy) }));
-                if (available && stopBlockedByOff)
-                    hints.push(t('boostStopOff'));
-                $('boostHint').textContent = hints.join(' ');
-                $('boostHint').hidden = hints.length === 0;
+                let hint = '';
+                if (available) {
+                    if (blockedByFast)
+                        hint = t('boostFast');
+                    else if (stopBlockedByOff)
+                        hint = t('boostStopOff');
+                    else if (blockedByOff)
+                        hint = t('boostOff');
+                    else if (invalidKwh)
+                        hint = t('boostInvalid');
+                    else if (tooSmall)
+                        hint = t('boostTooSmall', { energy: number(lastState.energy) });
+                }
+                $('boostHint').textContent = hint;
+                $('boostHint').hidden = !hint;
                 resize();
             }
 
-            function render(state) {
+            function render(state, { resetBoost = false } = {}) {
+                const previous = lastState;
+                const newSession = Boolean(previous && (
+                    state.energy < previous.energy
+                    || (previous.status === 'EV_DISCONNECTED' && state.status !== 'EV_DISCONNECTED')
+                ));
+                const boostStarted = Boolean(previous && state.boost && (
+                    !previous.boost || previous.boost.target !== state.boost.target
+                ));
                 lastState = state;
                 $('name').textContent = state.name;
                 $('status').textContent = state.available ? t(`status.${state.status}`) : t('unavailable');
@@ -267,13 +309,12 @@
                 $('boostKwh').setAttribute('aria-label', t('boostKwh'));
                 $('boostStart').textContent = t('boostStart');
                 $('boostStop').textContent = t('boostStop');
+                if (resetBoost || newSession || boostStarted)
+                    boostEdited = false;
                 if (!boostEdited) {
-                    const current = Number($('boostKwh').value);
-                    if (!$('boostKwh').value || !Number.isFinite(current) || current <= state.energy) {
-                        const minTarget = Math.ceil(state.energy + 1);
-                        const activeTarget = state.boost && state.boost.target > state.energy ? Math.ceil(state.boost.target) : 0;
-                        $('boostKwh').value = `${Math.max(10, minTarget, activeTarget)}`;
-                    }
+                    const suggested = `${suggestedBoostKwh(state)}`;
+                    if ($('boostKwh').value !== suggested)
+                        $('boostKwh').value = suggested;
                 }
                 $('content').hidden = false;
                 updateControls();
@@ -300,7 +341,7 @@
                 }
             }
 
-            async function runAction(method, path, body, errorKey) {
+            async function runAction(method, path, body, errorKey, options) {
                 if (busy)
                     return;
                 busy = true;
@@ -311,7 +352,7 @@
                 try {
                     const state = await Homey.api(method, path, body);
                     busy = false;
-                    render(state);
+                    render(state, options);
                 } catch (error) {
                     busy = false;
                     updateControls();
@@ -330,14 +371,15 @@
             }));
 
             $('boostStart').addEventListener('click', () => {
-                const kwh = Number($('boostKwh').value);
-                if (!lastState || !Number.isFinite(kwh) || kwh <= 0 || kwh <= lastState.energy)
+                const kwh = parseBoostKwh($('boostKwh'));
+                if (!lastState || !lastState.available || lastState.mode === MODE_FAST || lastState.mode === MODE_OFF
+                    || kwh === null || Number.isNaN(kwh) || kwh <= lastState.energy)
                     return;
-                runAction('POST', '/boost', { zappiId, kwh }, 'boostFailed');
+                runAction('POST', '/boost', { zappiId, kwh }, 'boostFailed', { resetBoost: true });
             });
 
             $('boostStop').addEventListener('click', () => {
-                if (!lastState || !lastState.boost || lastState.mode === '4')
+                if (!lastState || !lastState.available || !lastState.boost || lastState.mode === MODE_OFF)
                     return;
                 runAction('POST', '/boost/stop', { zappiId }, 'boostFailed');
             });
