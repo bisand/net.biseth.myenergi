@@ -27,6 +27,14 @@
     "setMode": {
       "method": "POST",
       "path": "/mode"
+    },
+    "startBoost": {
+      "method": "POST",
+      "path": "/boost"
+    },
+    "stopBoost": {
+      "method": "POST",
+      "path": "/boost/stop"
     }
   }
 }

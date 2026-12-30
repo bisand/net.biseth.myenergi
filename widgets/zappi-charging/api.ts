@@ -1,3 +1,4 @@
+import { ZappiBoostMode, ZappiChargeMode } from 'myenergi-api';
 import type { ZappiDevice } from '../../drivers/zappi/device';
 import type { ZappiChargeModeText } from '../../drivers/zappi/ZappiChargeModeText';
 
@@ -37,6 +38,13 @@ function status(device: ZappiDevice) {
     };
 }
 
+const MIN_BOOST_KWH = 1;
+const MAX_BOOST_KWH = 100;
+
+function isChargeMode(device: ZappiDevice, mode: ZappiChargeMode): boolean {
+    return device.chargeMode === mode || `${device.getCapabilityValue('charge_mode')}` === `${mode}`;
+}
+
 module.exports = {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async getStatus({ homey, query }: { homey: any; query: { zappiId: string } }) {
@@ -48,6 +56,37 @@ module.exports = {
         const device = findZappi(homey, body.zappiId);
         // Throws on an unknown mode.
         await device.setChargeMode(device.getChargeMode(body.mode));
+        return status(device);
+    },
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async startBoost({ homey, body }: { homey: any; body: { zappiId: string; kwh: number } }) {
+        const device = findZappi(homey, body.zappiId);
+        if (isChargeMode(device, ZappiChargeMode.Fast))
+            throw new Error('Manual boost is not available while the charge mode is Fast.');
+        if (isChargeMode(device, ZappiChargeMode.Off))
+            throw new Error('Manual boost is not available while the charge mode is Off.');
+        const raw: unknown = body.kwh;
+        const kwh = typeof raw === 'number'
+            ? raw
+            : (typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
+        if (!Number.isInteger(kwh) || kwh < MIN_BOOST_KWH || kwh > MAX_BOOST_KWH)
+            throw new Error(`Boost energy must be a whole number from ${MIN_BOOST_KWH} to ${MAX_BOOST_KWH} kWh.`);
+        const charged = Number(device.getCapabilityValue('charge_session_consumption')) || 0;
+        // Zappi counts session energy towards a manual boost target, so a
+        // target at or below what is already charged does nothing.
+        if (kwh <= charged)
+            throw new Error('Manual boost must exceed what the session has already charged.');
+        await device.setBoostMode(ZappiBoostMode.Manual, kwh, '0000');
+        return status(device);
+    },
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async stopBoost({ homey, body }: { homey: any; body: { zappiId: string } }) {
+        const device = findZappi(homey, body.zappiId);
+        if (isChargeMode(device, ZappiChargeMode.Off))
+            throw new Error('Stopping a boost has no effect while the charge mode is Off.');
+        await device.setBoostMode(ZappiBoostMode.Stop);
         return status(device);
     },
 };
