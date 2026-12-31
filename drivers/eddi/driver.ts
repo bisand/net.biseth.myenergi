@@ -13,6 +13,8 @@ export class EddiDriver extends MyEnergiDriver {
     new Capability('onoff', CapabilityType.Control, 1),
     new Capability('heater_status', CapabilityType.Sensor, 2),
     new Capability('meter_power', CapabilityType.Sensor, 3),
+    new Capability('meter_power.imported', CapabilityType.Sensor, 3.1),
+    new Capability('meter_power.exported', CapabilityType.Sensor, 3.2),
     new Capability('ct1_type', CapabilityType.Sensor, 4),
     new Capability('meter_power_ct1', CapabilityType.Sensor, 5),
     new Capability('measure_power_ct1', CapabilityType.Sensor, 6),
@@ -57,7 +59,7 @@ export class EddiDriver extends MyEnergiDriver {
         return;
       }
       dev.log('Resetting energy meter from flow');
-      await dev.setCapabilityValue('meter_power', 0);
+      await dev.resetTotalMeters();
     });
 
     const startBoostAction = this.homey.flow.getActionCard('start_eddi_boost');

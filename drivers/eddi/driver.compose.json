@@ -7,6 +7,8 @@
     "onoff",
     "heater_status",
     "meter_power",
+    "meter_power.imported",
+    "meter_power.exported",
     "ct1_type",
     "meter_power_ct1",
     "measure_power_ct1",
@@ -40,9 +42,8 @@
   ],
   "energy": {
     "cumulative": true,
-    "cumulativeCapability": "meter_power",
-    "cumulativeImportedCapability": "meter_power",
-    "cumulativeExportedCapability": "meter_power"
+    "cumulativeImportedCapability": "meter_power.imported",
+    "cumulativeExportedCapability": "meter_power.exported"
   },
   "capabilitiesOptions": {
     "measure_temperature.tp1": {
@@ -181,6 +182,24 @@
         "nl": "Netvermogen",
         "sv": "Näteffekt",
         "de": "Netzleistung"
+      }
+    },
+    "meter_power.imported": {
+      "title": {
+        "en": "Energy imported",
+        "no": "Energi importert",
+        "nl": "Geïmporteerde energie",
+        "sv": "Importerad energi",
+        "de": "Importierte Energie"
+      }
+    },
+    "meter_power.exported": {
+      "title": {
+        "en": "Energy exported",
+        "no": "Energi eksportert",
+        "nl": "Geëxporteerde energie",
+        "sv": "Exporterad energi",
+        "de": "Exportierte Energie"
       }
     },
     "meter_power": {

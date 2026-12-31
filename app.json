@@ -1491,6 +1491,8 @@
         "onoff",
         "heater_status",
         "meter_power",
+        "meter_power.imported",
+        "meter_power.exported",
         "ct1_type",
         "meter_power_ct1",
         "measure_power_ct1",
@@ -1524,9 +1526,8 @@
       ],
       "energy": {
         "cumulative": true,
-        "cumulativeCapability": "meter_power",
-        "cumulativeImportedCapability": "meter_power",
-        "cumulativeExportedCapability": "meter_power"
+        "cumulativeImportedCapability": "meter_power.imported",
+        "cumulativeExportedCapability": "meter_power.exported"
       },
       "capabilitiesOptions": {
         "measure_temperature.tp1": {
@@ -1667,6 +1668,24 @@
             "de": "Netzleistung"
           }
         },
+        "meter_power.imported": {
+          "title": {
+            "en": "Energy imported",
+            "no": "Energi importert",
+            "nl": "Geïmporteerde energie",
+            "sv": "Importerad energi",
+            "de": "Importierte Energie"
+          }
+        },
+        "meter_power.exported": {
+          "title": {
+            "en": "Energy exported",
+            "no": "Energi eksportert",
+            "nl": "Geëxporteerde energie",
+            "sv": "Exporterad energi",
+            "de": "Exportierte Energie"
+          }
+        },
         "meter_power": {
           "title": {
             "en": "Energy (Total)",
@@ -1786,11 +1805,11 @@
                 {
                   "id": "house_meter",
                   "label": {
-                    "en": "House meter (grid power, current behavior)",
-                    "no": "Husmåler (netteffekt, nåværende oppførsel)",
-                    "nl": "Huismeter (netvermogen, huidig gedrag)",
-                    "de": "Hauszähler (Netzleistung, aktuelles Verhalten)",
-                    "sv": "Husmätare (näteffekt, nuvarande beteende)"
+                    "en": "House meter (grid energy)",
+                    "no": "Husmåler (nettenergi)",
+                    "nl": "Huismeter (netenergie)",
+                    "de": "Hauszähler (Netzenergie)",
+                    "sv": "Husmätare (nätenergi)"
                   }
                 },
                 {
@@ -1805,7 +1824,11 @@
                 }
               ],
               "hint": {
-                "en": "House meter: the Eddi reports the grid flow and its total meter counts as the home's cumulative meter in Homey Energy (the behavior since 2023). Heater: the Eddi reports its own consumption (the diverted heating power) like a regular appliance. Note: switching changes what the Power value means, so flows and Insights based on it will reflect the new meaning."
+                "en": "House meter: the Eddi is the home's meter in Homey Energy. It reports the grid power and counts the energy from and to the grid. In manual mode, Homey Energy and the total meter use the ticked CTs less the solar generation instead. The CT checkboxes only count in manual mode. Heater: the Eddi reports its own consumption (the diverted heating power) like a regular appliance. Note: switching changes what the Power value means, so flows and Insights based on it will reflect the new meaning.",
+                "no": "Husmåler: Eddi er boligens måler i Homey Energy. Den viser netteffekten og teller energien fra og til nettet. I manuell modus bruker Homey Energy og totalmåleren i stedet de avkryssede CT-ene minus solproduksjonen. CT-avkrysningsboksene gjelder bare i manuell modus. Varmer: Eddi rapporterer sitt eget forbruk (den avledede varmeeffekten) som et vanlig apparat. Merk: et bytte endrer hva effektverdien betyr, så flows og Insights som bygger på den får den nye betydningen.",
+                "nl": "Huismeter: de Eddi is de meter van de woning in Homey Energy. Hij toont het netvermogen en telt de energie van en naar het net. In handmatige modus gebruiken Homey Energy en de totaalmeter in plaats daarvan de aangevinkte CT's min de zonne-opwekking. De CT-selectievakjes tellen alleen in handmatige modus. Verwarming: de Eddi meldt zijn eigen verbruik (het omgeleide verwarmingsvermogen) als een gewoon apparaat. Let op: omschakelen verandert de betekenis van de vermogenswaarde, dus flows en Insights die erop gebaseerd zijn krijgen de nieuwe betekenis.",
+                "de": "Hauszähler: Der Eddi ist der Zähler des Hauses in Homey Energy. Er meldet die Netzleistung und zählt die Energie aus dem Netz und ins Netz. Im manuellen Modus verwenden Homey Energy und der Gesamtzähler stattdessen die angehakten CTs abzüglich der Solarerzeugung. Die CT-Kontrollkästchen gelten nur im manuellen Modus. Heizung: Der Eddi meldet seinen eigenen Verbrauch (die umgeleitete Heizleistung) wie ein normales Gerät. Hinweis: Beim Umschalten ändert sich die Bedeutung des Leistungswerts, sodass darauf basierende Flows und Insights die neue Bedeutung übernehmen.",
+                "sv": "Husmätare: Eddin är bostadens mätare i Homey Energy. Den visar näteffekten och räknar energin från och till nätet. I manuellt läge använder Homey Energy och totalmätaren i stället de ikryssade CT:erna minus solproduktionen. CT-kryssrutorna gäller bara i manuellt läge. Värmare: Eddin rapporterar sin egen förbrukning (den avledda värmeeffekten) som en vanlig apparat. Obs: ett byte ändrar vad effektvärdet betyder, så flows och Insights som bygger på det får den nya betydelsen."
               }
             }
           ]
