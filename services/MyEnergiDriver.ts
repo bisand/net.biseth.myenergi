@@ -146,8 +146,9 @@ export abstract class MyEnergiDriver extends Driver {
         const { siteNameResult, nameResult } = await this.getDeviceAndSiteName(client, found.sno, request);
         hubSerial = Object.keys(siteNameResult)[0];
         siteName = Object.values(siteNameResult)[0][0].val;
-        serial = nameResult ? nameResult[0]?.key : found.sno;
-        name = nameResult ? nameResult[0].val : name;
+        // The answer is empty when no name is stored for the device.
+        serial = nameResult?.[0]?.key ?? serial;
+        name = nameResult?.[0]?.val ?? name;
       } catch (error) {
         this.logError(error);
       }
@@ -169,7 +170,7 @@ export abstract class MyEnergiDriver extends Driver {
     try {
       return await this.listPairDevices();
     } catch (error) {
-      throw new Error(`An error occurred while trying to fetch devices. Please check your credentials in the app settings. (${JSON.stringify(error)})`, { cause: error });
+      throw new Error(`An error occurred while trying to fetch devices. Please check your credentials in the app settings. (${error instanceof Error ? error.message : JSON.stringify(error)})`, { cause: error });
     }
   }
 }

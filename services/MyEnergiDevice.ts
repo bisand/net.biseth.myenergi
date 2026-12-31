@@ -151,7 +151,7 @@ export abstract class MyEnergiDevice extends Device {
       await this.setSettings({
         siteName: Object.values(siteNameResult)[0][0].val,
         hubSerial: Object.keys(siteNameResult)[0],
-        [serialKey]: nameResult[0]?.key,
+        [serialKey]: nameResult?.[0]?.key ?? `${this.kind.charAt(0)}${this.deviceId}`,
       }).catch(this.logError);
     } catch (error) {
       this.logError(error);
