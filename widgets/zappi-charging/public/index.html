@@ -171,7 +171,8 @@
             </div>
             <div class="boost-controls">
                 <div class="boost-input">
-                    <input type="number" id="boostKwh" min="1" max="100" step="1" inputmode="numeric" />
+                    <span class="muted">+</span>
+                    <input type="number" id="boostKwh" min="1" max="100" step="1" inputmode="numeric" value="10" />
                     <span class="muted">kWh</span>
                 </div>
                 <button type="button" id="boostStart"></button>
@@ -200,7 +201,6 @@
             const buttons = document.querySelectorAll('[data-mode]');
             const number = value => value.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
             let busy = false;
-            let boostEdited = false;
             let height = 0;
             let lastState = null;
             let actionErrorUntil = 0;
@@ -217,10 +217,6 @@
                     height = needed;
                     Homey.setHeight(needed);
                 }
-            }
-
-            function suggestedBoostKwh(state) {
-                return Math.min(MAX_BOOST_KWH, Math.max(10, Math.ceil(state.energy + 1)));
             }
 
             function parseBoostKwh(input) {
@@ -249,8 +245,7 @@
                 boostInput.disabled = !available || busy || blockedByMode;
                 const kwh = parseBoostKwh(boostInput);
                 const invalidKwh = Number.isNaN(kwh);
-                const tooSmall = Boolean(lastState && kwh !== null && !invalidKwh && kwh <= lastState.energy);
-                const boostInvalid = blockedByMode || kwh === null || invalidKwh || tooSmall;
+                const boostInvalid = blockedByMode || kwh === null || invalidKwh;
                 $('boostStart').disabled = !available || busy || boostInvalid;
 
                 const hasBoost = Boolean(lastState && lastState.boost);
@@ -268,23 +263,13 @@
                         hint = t('boostOff');
                     else if (invalidKwh)
                         hint = t('boostInvalid');
-                    else if (tooSmall)
-                        hint = t('boostTooSmall', { energy: number(lastState.energy) });
                 }
                 $('boostHint').textContent = hint;
                 $('boostHint').hidden = !hint;
                 resize();
             }
 
-            function render(state, { resetBoost = false } = {}) {
-                const previous = lastState;
-                const newSession = Boolean(previous && (
-                    state.energy < previous.energy
-                    || (previous.status === 'EV_DISCONNECTED' && state.status !== 'EV_DISCONNECTED')
-                ));
-                const boostStarted = Boolean(previous && state.boost && (
-                    !previous.boost || previous.boost.target !== state.boost.target
-                ));
+            function render(state) {
                 lastState = state;
                 $('name').textContent = state.name;
                 $('status').textContent = state.available ? t(`status.${state.status}`) : t('unavailable');
@@ -309,13 +294,6 @@
                 $('boostKwh').setAttribute('aria-label', t('boostKwh'));
                 $('boostStart').textContent = t('boostStart');
                 $('boostStop').textContent = t('boostStop');
-                if (resetBoost || newSession || boostStarted)
-                    boostEdited = false;
-                if (!boostEdited) {
-                    const suggested = `${suggestedBoostKwh(state)}`;
-                    if ($('boostKwh').value !== suggested)
-                        $('boostKwh').value = suggested;
-                }
                 $('content').hidden = false;
                 updateControls();
             }
@@ -341,7 +319,7 @@
                 }
             }
 
-            async function runAction(method, path, body, errorKey, options) {
+            async function runAction(method, path, body, errorKey) {
                 if (busy)
                     return;
                 busy = true;
@@ -352,7 +330,7 @@
                 try {
                     const state = await Homey.api(method, path, body);
                     busy = false;
-                    render(state, options);
+                    render(state);
                 } catch (error) {
                     busy = false;
                     updateControls();
@@ -361,10 +339,7 @@
                 }
             }
 
-            $('boostKwh').addEventListener('input', () => {
-                boostEdited = true;
-                updateControls();
-            });
+            $('boostKwh').addEventListener('input', updateControls);
 
             buttons.forEach(button => button.addEventListener('click', () => {
                 runAction('POST', '/mode', { zappiId, mode: button.dataset.mode }, 'modeFailed');
@@ -373,9 +348,9 @@
             $('boostStart').addEventListener('click', () => {
                 const kwh = parseBoostKwh($('boostKwh'));
                 if (!lastState || !lastState.available || lastState.mode === MODE_FAST || lastState.mode === MODE_OFF
-                    || kwh === null || Number.isNaN(kwh) || kwh <= lastState.energy)
+                    || kwh === null || Number.isNaN(kwh))
                     return;
-                runAction('POST', '/boost', { zappiId, kwh }, 'boostFailed', { resetBoost: true });
+                runAction('POST', '/boost', { zappiId, kwh }, 'boostFailed');
             });
 
             $('boostStop').addEventListener('click', () => {

@@ -72,12 +72,10 @@ module.exports = {
             : (typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN);
         if (!Number.isInteger(kwh) || kwh < MIN_BOOST_KWH || kwh > MAX_BOOST_KWH)
             throw new Error(`Boost energy must be a whole number from ${MIN_BOOST_KWH} to ${MAX_BOOST_KWH} kWh.`);
+        // The widget asks for extra energy, but the Zappi counts what the session
+        // has already charged towards a manual boost target.
         const charged = Number(device.getCapabilityValue('charge_session_consumption')) || 0;
-        // Zappi counts session energy towards a manual boost target, so a
-        // target at or below what is already charged does nothing.
-        if (kwh <= charged)
-            throw new Error('Manual boost must exceed what the session has already charged.');
-        await device.setBoostMode(ZappiBoostMode.Manual, kwh, '0000');
+        await device.setBoostMode(ZappiBoostMode.Manual, Math.ceil(charged + kwh), '0000');
         return status(device);
     },
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ZappiBoostMode } from 'myenergi-api';
 import { readProjectJson } from './support/homey';
-import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
+import { createDevice, createHomey, FakeHomey, flush, SERIAL } from './support/harness';
 import { getFakeZappiData } from '../tools';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -66,21 +66,14 @@ describe('widget API', () => {
         assert.equal(state.boost.target, 10);
     });
 
-    it('starts a manual boost above what the session has already charged', async () => {
+    it('adds the chosen energy to what the session has already charged', async () => {
         fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
-        const state = await api.startBoost({ homey: homeyWith(device), body: { zappiId: SERIAL, kwh: 12 } });
-        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode'), [[SERIAL, ZappiBoostMode.Manual, 12, '0000']]);
+        const state = await api.startBoost({ homey: homeyWith(device), body: { zappiId: SERIAL, kwh: 5 } });
+        // 8.4 kWh charged and 5 more, as a whole number.
+        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode'), [[SERIAL, ZappiBoostMode.Manual, 14, '0000']]);
         assert.equal(Number(state.boost.done.toFixed(1)), 8.4);
-        assert.equal(state.boost.target, 12);
+        assert.equal(state.boost.target, 14);
         assert.equal(state.boost.until, null);
-    });
-
-    it('refuses a manual boost at or below what the session has already charged', async () => {
-        fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
-        await assert.rejects(api.startBoost({ homey: homeyWith(device), body: { zappiId: SERIAL, kwh: 8 } }), /already charged/);
-        await fake.publish('zappi', { ...status(), che: 8 });
-        await assert.rejects(api.startBoost({ homey: homeyWith(device), body: { zappiId: SERIAL, kwh: 8 } }), /already charged/);
-        assert.equal(fake.hub.callsTo('setZappiBoostMode').length, 0);
     });
 
     it('refuses a manual boost that is not a whole number from 1 to 100', async () => {
@@ -253,10 +246,10 @@ describe('widget page', () => {
         get('#boostStart').click();
         await flush();
         assert.deepEqual(requests.at(-1), ['POST', '/boost']);
-        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode').at(-1), [SERIAL, ZappiBoostMode.Manual, 15, '0000']);
+        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode').at(-1), [SERIAL, ZappiBoostMode.Manual, 24, '0000']);
         assert.equal(get('#boost').hidden, false);
         assert.equal(get('#boostStop').hidden, false);
-        assert.match(get('#boostText').textContent, /15[.,]0 kWh/);
+        assert.match(get('#boostText').textContent, /24[.,]0 kWh/);
 
         get('#boostStop').click();
         await flush();
@@ -265,18 +258,20 @@ describe('widget page', () => {
         assert.equal(get('#boostStop').hidden, true);
     });
 
-    it('disables starting a boost smaller than what the session has charged', async () => {
+    it('suggests 10 extra kWh, and keeps what the user types', async () => {
         await open();
         const input = get('#boostKwh');
+        assert.equal(input.value, '10');
+        assert.equal(get('#boostStart').disabled, false);
+
+        // Less than the session has charged is fine, since it is extra energy.
         input.value = '5';
         input.dispatchEvent(new window.Event('input'));
-        assert.equal(get('#boostStart').disabled, true);
-        assert.equal(get('#boostHint').hidden, false);
-        assert.match(get('#boostHint').textContent, /8[.,]4 kWh/);
-
-        get('#boostStart').click();
-        await flush();
-        assert.equal(requests.some(([, path]) => path === '/boost'), false);
+        await fake.publish('zappi', { ...status(), che: 12 });
+        await refresh();
+        assert.equal(input.value, '5');
+        assert.equal(get('#boostStart').disabled, false);
+        assert.equal(get('#boostHint').hidden, true);
     });
 
     it('disables stopping a boost while the mode is Off', async () => {
@@ -357,53 +352,6 @@ describe('widget page', () => {
         get('#boostStart').click();
         await flush();
         assert.deepEqual(fake.hub.callsTo('setZappiBoostMode').at(-1), [SERIAL, ZappiBoostMode.Manual, 100, '0000']);
-    });
-
-    it('resets the suggested kWh when a boost has started and when a new session begins', async () => {
-        const clock = useFakeClock();
-        try {
-            fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
-            await fake.publish('zappi', { ...status(), che: 16.4, bss: 0, sbk: 0 });
-            await open();
-            assert.equal(get('#boostKwh').value, '18');
-
-            // A new session starts: suggested kWh drops back from 18 to 10.
-            await fake.publish('zappi', { ...status(), che: 0, bss: 0, sbk: 0 });
-            await refresh();
-            assert.equal(get('#boostKwh').value, '10');
-            assert.equal(get('#boostHint').hidden, true);
-
-            // User types a value and starts a boost: field resets, and when the
-            // boost finishes no stale "must be more than" hint remains.
-            await fake.publish('zappi', { ...status(), che: 8.4, bss: 0, sbk: 0 });
-            await refresh();
-            const input = get('#boostKwh');
-            input.value = '12';
-            input.dispatchEvent(new window.Event('input'));
-            get('#boostStart').click();
-            await flush();
-            assert.equal(input.value, '10');
-
-            clock.advance(60);
-            await fake.publish('zappi', { ...status(), che: 12, bsm: 0, tbk: 0, bss: 0, sbk: 0 });
-            await refresh();
-            assert.equal(input.value, '13');
-            assert.equal(get('#boostStart').disabled, false);
-            assert.equal(get('#boostHint').hidden, true);
-
-            // A typed too-small value and its hint also clear when a new session begins.
-            input.value = '5';
-            input.dispatchEvent(new window.Event('input'));
-            assert.equal(get('#boostHint').hidden, false);
-            assert.equal(get('#boostStart').disabled, true);
-            await fake.publish('zappi', { ...status(), che: 0, bsm: 0, tbk: 0, bss: 0, sbk: 0 });
-            await refresh();
-            assert.equal(input.value, '10');
-            assert.equal(get('#boostHint').hidden, true);
-            assert.equal(get('#boostStart').disabled, false);
-        } finally {
-            clock.restore();
-        }
     });
 
     it('says when a boost change could not be saved', async () => {
