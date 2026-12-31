@@ -1,7 +1,11 @@
 {
     "type": "number",
     "title": {
-        "en": "Minimum green level"
+        "en": "Minimum green level",
+        "no": "Minimum grønt nivå",
+        "nl": "Minimum groen niveau",
+        "sv": "Lägsta grönnivå",
+        "de": "Minimaler Grünwert"
     },
     "getable": true,
     "setable": false,

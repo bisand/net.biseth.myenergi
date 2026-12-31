@@ -47,17 +47,29 @@
                 "de": "Lademodus einstellen"
             },
             "titleFormatted": {
-                "en": "Set charge mode to [[charge_mode_txt]]"
+                "en": "Set charge mode to [[charge_mode_txt]]",
+                "no": "Still inn lademodus til [[charge_mode_txt]]",
+                "nl": "Laadmodus instellen op [[charge_mode_txt]]",
+                "sv": "Ställ in laddningsläge till [[charge_mode_txt]]",
+                "de": "Lademodus auf [[charge_mode_txt]] einstellen"
             },
             "args": [
                 {
                     "type": "text",
                     "name": "charge_mode_txt",
                     "title": {
-                        "en": "Charge Mode"
+                        "en": "Charge Mode",
+                        "no": "Lademodus",
+                        "nl": "Laadmodus",
+                        "sv": "Laddningsläge",
+                        "de": "Lademodus"
                     },
                     "placeholder": {
-                        "en": "FAST, ECO, ECO_PLUS or OFF"
+                        "en": "FAST, ECO, ECO_PLUS or OFF",
+                        "no": "FAST, ECO, ECO_PLUS eller OFF",
+                        "nl": "FAST, ECO, ECO_PLUS of OFF",
+                        "sv": "FAST, ECO, ECO_PLUS eller OFF",
+                        "de": "FAST, ECO, ECO_PLUS oder OFF"
                     }
                 }
             ]
@@ -72,17 +84,29 @@
                 "de": "Stellen Sie den minimalen Grünwert ein"
             },
             "titleFormatted": {
-                "en": "Set minimum green level to [[minimum_green_level]]"
+                "en": "Set minimum green level to [[minimum_green_level]]",
+                "no": "Still inn minimum grønt nivå til [[minimum_green_level]]",
+                "nl": "Minimum groen niveau instellen op [[minimum_green_level]]",
+                "sv": "Ställ in lägsta grönnivå till [[minimum_green_level]]",
+                "de": "Minimalen Grünwert auf [[minimum_green_level]] einstellen"
             },
             "args": [
                 {
                     "type": "number",
                     "name": "minimum_green_level",
                     "title": {
-                        "en": "Minimum green level"
+                        "en": "Minimum green level",
+                        "no": "Minimum grønt nivå",
+                        "nl": "Minimum groen niveau",
+                        "sv": "Lägsta grönnivå",
+                        "de": "Minimaler Grünwert"
                     },
                     "placeholder": {
-                        "en": "Min % green power"
+                        "en": "Min % green power",
+                        "no": "Min. % grønn strøm",
+                        "nl": "Min. % groene stroom",
+                        "sv": "Lägsta % grön el",
+                        "de": "Min. % Ökostrom"
                     },
                     "min": 0,
                     "max": 100,
@@ -100,41 +124,69 @@
                 "de": "Lademodus wählen"
             },
             "titleFormatted": {
-                "en": "Select charge mode to [[charge_mode_selector]]"
+                "en": "Select charge mode to [[charge_mode_selector]]",
+                "no": "Velg lademodus [[charge_mode_selector]]",
+                "nl": "Selecteer laadmodus [[charge_mode_selector]]",
+                "sv": "Välj laddningsläget [[charge_mode_selector]]",
+                "de": "Lademodus [[charge_mode_selector]] wählen"
             },
             "args": [
                 {
                     "type": "dropdown",
                     "name": "charge_mode_selector",
                     "title": {
-                        "en": "Select Charge Mode"
+                        "en": "Select Charge Mode",
+                        "no": "Velg lademodus",
+                        "nl": "Selecteer laadmodus",
+                        "sv": "Välj laddningsläge",
+                        "de": "Lademodus wählen"
                     },
                     "placeholder": {
-                        "en": "Select a value"
+                        "en": "Select a value",
+                        "no": "Velg en verdi",
+                        "nl": "Selecteer een waarde",
+                        "sv": "Välj ett värde",
+                        "de": "Wert auswählen"
                     },
                     "values": [
                         {
                             "id": "FAST",
                             "label": {
-                                "en": "Fast"
+                                "en": "Fast",
+                                "no": "Rask",
+                                "nl": "Snel",
+                                "sv": "Snabb",
+                                "de": "Schnell"
                             }
                         },
                         {
                             "id": "ECO",
                             "label": {
-                                "en": "Eco"
+                                "en": "Eco",
+                                "no": "Eco",
+                                "nl": "Eco",
+                                "sv": "Eco",
+                                "de": "Eco"
                             }
                         },
                         {
                             "id": "ECO_PLUS",
                             "label": {
-                                "en": "Eco+"
+                                "en": "Eco+",
+                                "no": "Eco+",
+                                "nl": "Eco+",
+                                "sv": "Eco+",
+                                "de": "Eco+"
                             }
                         },
                         {
                             "id": "OFF",
                             "label": {
-                                "en": "Off"
+                                "en": "Off",
+                                "no": "Av",
+                                "nl": "Uit",
+                                "sv": "Av",
+                                "de": "Aus"
                             }
                         }
                     ]
@@ -193,7 +245,11 @@
                         "de": "Phaseneinstellung"
                     },
                     "placeholder": {
-                        "en": "Select a value"
+                        "en": "Select a value",
+                        "no": "Velg en verdi",
+                        "nl": "Selecteer een waarde",
+                        "sv": "Välj ett värde",
+                        "de": "Wert auswählen"
                     },
                     "values": [
                         {
@@ -240,17 +296,29 @@
                 "de": "Boost-Modus einstellen"
             },
             "titleFormatted": {
-                "en": "Set Boost mode to [[boost_mode_txt]]. End boost after [[boost_mode_kwh]] kWh, before [[boost_mode_complete_time]] o'clock for SMART"
+                "en": "Set Boost mode to [[boost_mode_txt]]. End boost after [[boost_mode_kwh]] kWh, before [[boost_mode_complete_time]] o'clock for SMART",
+                "no": "Still inn boost-modus til [[boost_mode_txt]]. Avslutt boost etter [[boost_mode_kwh]] kWh, før kl. [[boost_mode_complete_time]] for SMART",
+                "nl": "Boost-modus instellen op [[boost_mode_txt]]. Boost beëindigen na [[boost_mode_kwh]] kWh, vóór [[boost_mode_complete_time]] uur bij SMART",
+                "sv": "Ställ in boost-läge till [[boost_mode_txt]]. Avsluta boost efter [[boost_mode_kwh]] kWh, före kl. [[boost_mode_complete_time]] för SMART",
+                "de": "Boost-Modus auf [[boost_mode_txt]] einstellen. Boost nach [[boost_mode_kwh]] kWh beenden, bei SMART vor [[boost_mode_complete_time]] Uhr"
             },
             "args": [
                 {
                     "type": "text",
                     "name": "boost_mode_txt",
                     "title": {
-                        "en": "Boost Mode"
+                        "en": "Boost Mode",
+                        "no": "Boost-modus",
+                        "nl": "Boost-modus",
+                        "sv": "Boost-läge",
+                        "de": "Boost-Modus"
                     },
                     "placeholder": {
-                        "en": "MANUAL, SMART or STOP"
+                        "en": "MANUAL, SMART or STOP",
+                        "no": "MANUAL, SMART eller STOP",
+                        "nl": "MANUAL, SMART of STOP",
+                        "sv": "MANUAL, SMART eller STOP",
+                        "de": "MANUAL, SMART oder STOP"
                     }
                 },
                 {
@@ -261,7 +329,11 @@
                         "en": "kWh"
                     },
                     "placeholder": {
-                        "en": "Number of kWh to boost"
+                        "en": "Number of kWh to boost",
+                        "no": "Antall kWh å booste",
+                        "nl": "Aantal kWh om te boosten",
+                        "sv": "Antal kWh att boosta",
+                        "de": "Anzahl kWh für den Boost"
                     }
                 },
                 {
@@ -269,10 +341,18 @@
                     "name": "boost_mode_complete_time",
                     "required": false,
                     "title": {
-                        "en": "Complete time"
+                        "en": "Complete time",
+                        "no": "Ferdig klokken",
+                        "nl": "Tijdstip gereed",
+                        "sv": "Klart klockan",
+                        "de": "Fertig um"
                     },
                     "placeholder": {
-                        "en": "Until (HHMM) 15 min interval"
+                        "en": "Until (HHMM) 15 min interval",
+                        "no": "Til (TTMM), intervaller på 15 min",
+                        "nl": "Tot (UUMM), per 15 min",
+                        "sv": "Till (TTMM), 15 minuters intervall",
+                        "de": "Bis (HHMM), in 15-Minuten-Schritten"
                     }
                 }
             ]
@@ -498,31 +578,51 @@
                         "de": "Lademodus"
                     },
                     "placeholder": {
-                        "en": "Select a value"
+                        "en": "Select a value",
+                        "no": "Velg en verdi",
+                        "nl": "Selecteer een waarde",
+                        "sv": "Välj ett värde",
+                        "de": "Wert auswählen"
                     },
                     "values": [
                         {
                             "id": "FAST",
                             "label": {
-                                "en": "Fast"
+                                "en": "Fast",
+                                "no": "Rask",
+                                "nl": "Snel",
+                                "sv": "Snabb",
+                                "de": "Schnell"
                             }
                         },
                         {
                             "id": "ECO",
                             "label": {
-                                "en": "Eco"
+                                "en": "Eco",
+                                "no": "Eco",
+                                "nl": "Eco",
+                                "sv": "Eco",
+                                "de": "Eco"
                             }
                         },
                         {
                             "id": "ECO_PLUS",
                             "label": {
-                                "en": "Eco+"
+                                "en": "Eco+",
+                                "no": "Eco+",
+                                "nl": "Eco+",
+                                "sv": "Eco+",
+                                "de": "Eco+"
                             }
                         },
                         {
                             "id": "OFF",
                             "label": {
-                                "en": "Off"
+                                "en": "Off",
+                                "no": "Av",
+                                "nl": "Uit",
+                                "sv": "Av",
+                                "de": "Aus"
                             }
                         }
                     ]

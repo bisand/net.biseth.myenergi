@@ -47,24 +47,32 @@
         "en": "Reset energy meter",
         "no": "Tilbakestill strømmåler",
         "nl": "Reset energiemeter",
-        "se": "Återställ energimätaren",
-        "de": "Energiezähler zurücksetzen"
+        "de": "Energiezähler zurücksetzen",
+        "sv": "Återställ energimätaren"
       },
       "desc": {
         "en": "Reset the accumulated energy usage (kWh), this can not be restored.",
         "no": "Tilbakestill akkumulert strømforbruk (kWh), dette kan ikke gjenopprettes.",
         "nl": "Reset het geaccumuleerde stroomverbruik (kWh), dit kan niet worden hersteld.",
         "de": "Setzen Sie den kumulierten Stromverbrauch zurück (kWh), dieser kann nicht wiederhergestellt werden.",
-        "se": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
+        "sv": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
       }
     },
     "button.reload_capabilities": {
       "maintenanceAction": true,
       "title": {
-        "en": "Reload capabilities"
+        "en": "Reload capabilities",
+        "no": "Last inn egenskaper på nytt",
+        "nl": "Mogelijkheden opnieuw laden",
+        "sv": "Ladda om funktioner",
+        "de": "Funktionen neu laden"
       },
       "desc": {
-        "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order."
+        "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order.",
+        "no": "Last inn sensoregenskapene på nytt. Bruk dette hvis noen mangler eller står i feil rekkefølge.",
+        "nl": "Laad de sensormogelijkheden opnieuw. Gebruik dit als er enkele ontbreken of in de verkeerde volgorde staan.",
+        "sv": "Ladda om sensorfunktionerna. Använd detta om någon saknas eller ligger i fel ordning.",
+        "de": "Sensorfunktionen neu laden. Verwenden Sie dies, wenn einige fehlen oder in der falschen Reihenfolge stehen."
       }
     },
     "measure_power": {
@@ -83,24 +91,6 @@
         "nl": "Gemeten energie",
         "sv": "Uppmätt energi",
         "de": "Gemessene Energie"
-      }
-    },
-    "meter_power.imported": {
-      "title": {
-        "en": "Energy imported",
-        "no": "Energi importert",
-        "nl": "Geïmporteerde energie",
-        "sv": "Importerad energi",
-        "de": "Importierte Energie"
-      }
-    },
-    "meter_power.exported": {
-      "title": {
-        "en": "Energy exported",
-        "no": "Energi eksportert",
-        "nl": "Geëxporteerde energie",
-        "sv": "Exporterad energi",
-        "de": "Exportierte Energie"
       }
     }
   },
