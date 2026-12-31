@@ -26,6 +26,20 @@ describe('pairing', () => {
         assert.equal((await pair())[0].name, 'Eddi 99999997');
     });
 
+    it('keeps the serial number when the list of names is empty', async () => {
+        const { fake, pair } = await list('zappi');
+        fake.hub.answers.getAppKey = () => [];
+        const [device] = await pair();
+        assert.equal(device.name, 'Zappi 99999999');
+        assert.equal(device.settings.zappiSerial, 'Z99999999');
+    });
+
+    it('says why the devices could not be listed', async () => {
+        const { driver, pair } = await list('zappi');
+        driver.listPairDevices = () => Promise.reject(new Error('Connection lost'));
+        await assert.rejects(pair(), /Connection lost/);
+    });
+
     it('offers a device once, also when two hubs report it', async () => {
         const { fake, pair } = await list('harvi');
         (fake.homey.app.clients as any).second = fake.hub.client;
