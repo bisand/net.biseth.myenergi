@@ -53,9 +53,9 @@ describe('Eddi power', () => {
 });
 
 describe('Eddi energy', () => {
-    it('counts internal load minus generation in the total', async () => {
+    it('counts the selected CTs minus generation in the total in manual mode', async () => {
         const data = status({ ectp1: 3600, ectp2: 1800, gen: 720, div: 360 });
-        const { device } = await start({ status: data });
+        const { device } = await start({ status: data, settings: { powerCalculationMode: 'manual', includeCT2: false, includeCT3: false } });
         // The meters start from the first status, so publish twice.
         await fake.publish('eddi', data);
         clock.advance(100);
@@ -65,8 +65,41 @@ describe('Eddi energy', () => {
         assert.equal(value('meter_power_ct2'), 0.05);
         assert.equal(value('meter_power_generated'), 0.02);
         assert.equal(value('meter_power_diverted'), 0.01);
-        // CT2 measures the grid, so only CT1 counts.
+        // CT2 is not selected, so only CT1 counts.
         assert.equal(value('meter_power'), 0.08);
+    });
+
+    it('counts the energy from and to the grid in automatic mode', async () => {
+        const data = status({ grd: 3600, gen: 7200, ectp1: 500 });
+        const { device } = await start({ status: data });
+        await fake.publish('eddi', data);
+        clock.advance(100);
+        await fake.publish('eddi', data);
+        const value = (name: string) => Number(device.getCapabilityValue(name).toFixed(6));
+        assert.equal(value('meter_power'), 0.1);
+        assert.equal(value('meter_power.imported'), 0.1);
+        assert.equal(value('meter_power.exported'), 0);
+
+        const exporting = status({ grd: -3600 });
+        await fake.publish('eddi', exporting);
+        clock.advance(100);
+        await fake.publish('eddi', exporting);
+        assert.equal(value('meter_power.imported'), 0.1);
+        assert.equal(value('meter_power.exported'), 0.1);
+        assert.equal(value('meter_power'), 0);
+
+        await device.resetTotalMeters();
+        assert.equal(value('meter_power.imported'), 0);
+        assert.equal(value('meter_power.exported'), 0);
+    });
+
+    it('lets Homey Energy read the grid meters, but the total in manual mode', async () => {
+        const automatic = await start();
+        assert.equal((automatic.device.getEnergy() as Record<string, string>).cumulativeImportedCapability, 'meter_power.imported');
+        assert.equal((automatic.device.getEnergy() as Record<string, string>).cumulativeExportedCapability, 'meter_power.exported');
+        fake = createHomey();
+        const manual = await start({ settings: { powerCalculationMode: 'manual' } });
+        assert.equal((manual.device.getEnergy() as Record<string, string>).cumulativeImportedCapability, 'meter_power');
     });
 });
 

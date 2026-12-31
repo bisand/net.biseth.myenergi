@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { EddiBoost, EddiMode, EddiHeaterStatus, Eddi } from 'myenergi-api';
 import { EddiSettings } from '../../models/EddiSettings';
-import { calculateEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, calculateEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
 
@@ -43,6 +43,7 @@ export class EddiDevice extends MyEnergiDevice {
   private _lastCT3Power = 0;
   private _lastGeneratedPower = 0;
   private _lastDivertedPower = 0;
+  private _lastGridPower = 0;
 
   private _settingsTimeoutHandle?: NodeJS.Timeout;
 
@@ -76,9 +77,7 @@ export class EddiDevice extends MyEnergiDevice {
 
     this.registerCapabilityListener('onoff', this.onCapabilityOnoff.bind(this));
 
-    this.registerCapabilityListener('button.reset_meter', async () => {
-      this.setCapabilityValue('meter_power', 0);
-    });
+    this.registerCapabilityListener('button.reset_meter', () => this.resetTotalMeters());
     this.registerCapabilityListener('button.reset_meter_ct1', async () => {
       this.setCapabilityValue('meter_power_ct1', 0);
     });
@@ -156,10 +155,19 @@ export class EddiDevice extends MyEnergiDevice {
     this._hasStatus = true;
   }
 
+  /** Reset the total meter, and the meters of the energy from and to the grid. */
+  public async resetTotalMeters(): Promise<void> {
+    for (const cap of ['meter_power', 'meter_power.imported', 'meter_power.exported']) {
+      if (this.hasCapability(cap))
+        await this.setCapabilityValue(cap, 0);
+    }
+  }
+
   /**
    * Apply the Homey Energy role from the device settings. In the default
-   * "house_meter" role the Eddi keeps its historic behavior: measure_power
-   * is the grid flow and meter_power acts as the home's cumulative meter.
+   * "house_meter" role measure_power is the grid flow. Homey Energy reads the
+   * meters of the energy from and to the grid, except in manual mode, where
+   * it reads meter_power so that the CT checkboxes count there.
    * In the opt-in "heater" role the device reports its own consumption
    * (the diverted heating power) instead, like a regular appliance.
    */
@@ -173,11 +181,11 @@ export class EddiDevice extends MyEnergiDevice {
           },
         });
       } else {
+        const manual = this._settings.powerCalculationMode === 'manual';
         await this.setEnergy({
           cumulative: true,
-          cumulativeCapability: 'meter_power',
-          cumulativeImportedCapability: 'meter_power',
-          cumulativeExportedCapability: 'meter_power',
+          cumulativeImportedCapability: manual ? 'meter_power' : 'meter_power.imported',
+          cumulativeExportedCapability: manual ? 'meter_power' : 'meter_power.exported',
         });
         await this.setCapabilityOptions('measure_power', {
           title: {
@@ -192,18 +200,6 @@ export class EddiDevice extends MyEnergiDevice {
 
   private isHeaterRole(): boolean {
     return this._settings.energyRole === 'heater';
-  }
-
-  /**
-   * Whether a CT should be included in the total energy calculation.
-   * Automatic mode includes CTs reported as "Internal Load"; manual mode
-   * follows the checkboxes in the advanced settings.
-   */
-  private includeCT(ctType: string, includeSetting?: boolean): boolean {
-    if (this._settings.powerCalculationMode === 'manual') {
-      return includeSetting === true;
-    }
-    return ctType === 'Internal Load';
   }
 
   /**
@@ -274,6 +270,8 @@ export class EddiDevice extends MyEnergiDevice {
     const meter_power_div_prev = this.getCapabilityValue('meter_power_diverted') || 0;
     const meter_power_div = calculateEnergy(this._lastEnergyCalculation, this._lastDivertedPower, this._divertedPower, 0, maxGap);
     this._lastDivertedPower = this._divertedPower;
+    const grid = calculateDirectionalEnergy(this._lastEnergyCalculation, this._lastGridPower, this._gridPower, maxGap);
+    this._lastGridPower = this._gridPower;
     this._lastEnergyCalculation = new Date();
 
     this.updateCapability('meter_power_ct1', meter_power_ct1_prev + meter_power_ct1).catch(this.logError);
@@ -282,15 +280,20 @@ export class EddiDevice extends MyEnergiDevice {
     this.updateCapability('meter_power_generated', meter_power_gen_prev + meter_power_gen).catch(this.logError);
     this.updateCapability('meter_power_diverted', meter_power_div_prev + meter_power_div).catch(this.logError);
 
-    // As a heater, the total is what the heater has used. As a house meter,
-    // only CTs selected for the power calculation contribute (the per-CT meters
-    // above always accumulate for reference).
-    const meter_power_total = this.isHeaterRole()
-      ? meter_power_div
-      : (this.includeCT(this._ct1Type, this._settings.includeCT1) ? meter_power_ct1 : 0)
-      + (this.includeCT(this._ct2Type, this._settings.includeCT2) ? meter_power_ct2 : 0)
-      + (this.includeCT(this._ct3Type, this._settings.includeCT3) ? meter_power_ct3 : 0)
-      - meter_power_gen;
+    this.updateCapability('meter_power.imported', (this.getCapabilityValue('meter_power.imported') || 0) + grid.imported).catch(this.logError);
+    this.updateCapability('meter_power.exported', (this.getCapabilityValue('meter_power.exported') || 0) + grid.exported).catch(this.logError);
+
+    // As a heater, the total is what the heater has used. As a house meter, it
+    // is the energy from the grid less the energy to it. In manual mode it is
+    // the selected CTs less the generation instead.
+    let meter_power_total = grid.imported - grid.exported;
+    if (this.isHeaterRole())
+      meter_power_total = meter_power_div;
+    else if (this._settings.powerCalculationMode === 'manual')
+      meter_power_total = (this._settings.includeCT1 ? meter_power_ct1 : 0)
+        + (this._settings.includeCT2 ? meter_power_ct2 : 0)
+        + (this._settings.includeCT3 ? meter_power_ct3 : 0)
+        - meter_power_gen;
     this.updateCapability('meter_power', meter_power_prev + meter_power_total).catch(this.logError);
   }
 
@@ -448,7 +451,7 @@ export class EddiDevice extends MyEnergiDevice {
       this.setCapabilityValue('meter_power_generated', prevEnergy + (newSettings.energyOffsetGenerated ? newSettings.energyOffsetGenerated : 0));
       this._settings.energyOffsetGenerated = 0;
     }
-    if (changedKeys.includes('energyRole')) {
+    if (changedKeys.includes('energyRole') || changedKeys.includes('powerCalculationMode')) {
       this._settings.energyRole = newSettings.energyRole;
       await this.applyEnergyRole();
       this.setCapabilityValue('measure_power', this.isHeaterRole() ? this._divertedPower : this._gridPower).catch(this.logError);
