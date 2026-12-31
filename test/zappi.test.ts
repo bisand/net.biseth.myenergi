@@ -182,6 +182,31 @@ describe('Zappi charge mode memory', () => {
     });
 });
 
+describe('Zappi green level and phase setting after a command', () => {
+    it('keeps a new green level when the next status still has the old one', async () => {
+        const { device } = await start({ status: status({ mgl: 50 }) });
+        fake.hub.answers.setZappiGreenLevel = () => ({ mgl: 80 });
+        await device.setMinimumGreenLevel(80);
+        await fake.publish('zappi', status({ mgl: 50 }));
+        assert.equal(device.getCapabilityValue('minimum_green_level'), 80);
+        clock.advance(31);
+        await fake.publish('zappi', status({ mgl: 50 }));
+        assert.equal(device.getCapabilityValue('minimum_green_level'), 50);
+    });
+
+    it('keeps a new phase setting when the next status still has the old one', async () => {
+        const { device } = await start({ status: status({ phaseSetting: '1' }) });
+        const before = device.getCapabilityValue('zappi_phase_setting');
+        fake.hub.answers.setZappiPhaseSetting = () => ({ status: 0 });
+        await device.setPhaseSetting('THREE_PHASE' as any);
+        await fake.publish('zappi', status({ phaseSetting: '1' }));
+        assert.equal(device.getCapabilityValue('zappi_phase_setting'), 'THREE_PHASE');
+        clock.advance(31);
+        await fake.publish('zappi', status({ phaseSetting: '1' }));
+        assert.equal(device.getCapabilityValue('zappi_phase_setting'), before);
+    });
+});
+
 describe('Zappi boost after a command', () => {
     const shown = (device: Awaited<ReturnType<typeof start>>['device']) => [
         'zappi_boost_mode', 'zappi_boost_kwh', 'zappi_boost_kwh_remaining', 'zappi_boost_time',

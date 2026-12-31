@@ -42,6 +42,8 @@ export class ZappiDevice extends MyEnergiDevice {
   private _lastBoostMode: ZappiBoostMode | null = null;
   private _chargeModeCommandedAt = 0;
   private _boostModeCommandedAt = 0;
+  private _greenLevelCommandedAt = 0;
+  private _phaseSettingCommandedAt = 0;
   private _chargerStatus: ZappiStatus = ZappiStatus.EvDisconnected;
   public get chargerStatus(): ZappiStatus {
     return this._chargerStatus;
@@ -292,7 +294,8 @@ export class ZappiDevice extends MyEnergiDevice {
     // lock settings (lock when plugged/unplugged, charge when locked).
     this._chargerLocked = ((zappi.lck ?? 0) & 1) === 1;
     this._deviceState = (zappi.sta !== undefined && zappi.sta !== null) ? zappi.sta as ZappiDeviceState : ZappiDeviceState.Unknown;
-    this._phaseSetting = this.getPhaseSettingText(zappi.phaseSetting) ?? this._phaseSetting;
+    if (Date.now() - this._phaseSettingCommandedAt >= COMMAND_SETTLE_MS)
+      this._phaseSetting = this.getPhaseSettingText(zappi.phaseSetting) ?? this._phaseSetting;
     this._chargingPower = 0;
     if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt1 === 'Internal Load')
       || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT1)) {
@@ -340,7 +343,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._chargingVoltage = zappi.vol ? (zappi.vol / 10) : 0;
     this._chargeAdded = zappi.che ? zappi.che : 0;
     this._frequency = zappi.frq ? zappi.frq : 0;
-    this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
+    if (Date.now() - this._greenLevelCommandedAt >= COMMAND_SETTLE_MS)
+      this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
     this._chargingCurrent = (this._chargingVoltage > 0) ? Math.round(this._chargingPower / this._chargingVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
 
     // The same goes for the boost after a boost command.
@@ -732,6 +736,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this.setCapabilityValue('minimum_green_level', value).catch(this.logError);
       this.setCapabilityValue('set_minimum_green_level', value).catch(this.logError);
       this._minimumGreenLevel = value;
+      this._greenLevelCommandedAt = Date.now();
     } catch (error) {
       this.logError(`Setting minimum green level to ${value} failed:\n${error}`);
       throw new Error('Setting the minimum green level failed.', { cause: error });
@@ -756,6 +761,7 @@ export class ZappiDevice extends MyEnergiDevice {
         throw new Error(serverReason || JSON.stringify(result));
       }
       this._phaseSetting = phaseSettingText;
+      this._phaseSettingCommandedAt = Date.now();
       this.setCapabilityValue('zappi_phase_setting', `${phaseSettingText}`).catch(this.logError);
       this.log(`Zappi phase setting changed to ${phaseSettingText}`);
     } catch (error) {

@@ -103,6 +103,17 @@ describe('Libbi flow cards', () => {
         assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'EXPORT');
     });
 
+    it('keeps a new mode when the next status still has the old one', async () => {
+        const { device } = await start();
+        fake.hub.answers.setLibbiMode = () => ({ status: 0 });
+        await device.setMode('STOP');
+        await fake.publish('libbi', status());
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'STOP');
+        clock.advance(31);
+        await fake.publish('libbi', status());
+        assert.equal(device.getCapabilityValue('libbi_mode_selector'), 'NORMAL');
+    });
+
     it('refuses a mode that the API cannot set', async () => {
         const { device } = await start();
         await assert.rejects(fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'MATCH' }), /can not be set/);
