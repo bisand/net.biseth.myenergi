@@ -35,7 +35,11 @@
                         "de": "Libbi-Modus"
                     },
                     "placeholder": {
-                        "en": "Select a value"
+                        "en": "Select a value",
+                        "no": "Velg en verdi",
+                        "nl": "Selecteer een waarde",
+                        "sv": "Välj ett värde",
+                        "de": "Wert auswählen"
                     },
                     "values": [
                         {

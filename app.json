@@ -615,7 +615,11 @@
               "de": "Libbi-Modus"
             },
             "placeholder": {
-              "en": "Select a value"
+              "en": "Select a value",
+              "no": "Velg en verdi",
+              "nl": "Selecteer een waarde",
+              "sv": "Välj ett värde",
+              "de": "Wert auswählen"
             },
             "values": [
               {
@@ -903,7 +907,11 @@
           "de": "Lademodus einstellen"
         },
         "titleFormatted": {
-          "en": "Set charge mode to [[charge_mode_txt]]"
+          "en": "Set charge mode to [[charge_mode_txt]]",
+          "no": "Still inn lademodus til [[charge_mode_txt]]",
+          "nl": "Laadmodus instellen op [[charge_mode_txt]]",
+          "sv": "Ställ in laddningsläge till [[charge_mode_txt]]",
+          "de": "Lademodus auf [[charge_mode_txt]] einstellen"
         },
         "args": [
           {
@@ -915,10 +923,18 @@
             "type": "text",
             "name": "charge_mode_txt",
             "title": {
-              "en": "Charge Mode"
+              "en": "Charge Mode",
+              "no": "Lademodus",
+              "nl": "Laadmodus",
+              "sv": "Laddningsläge",
+              "de": "Lademodus"
             },
             "placeholder": {
-              "en": "FAST, ECO, ECO_PLUS or OFF"
+              "en": "FAST, ECO, ECO_PLUS or OFF",
+              "no": "FAST, ECO, ECO_PLUS eller OFF",
+              "nl": "FAST, ECO, ECO_PLUS of OFF",
+              "sv": "FAST, ECO, ECO_PLUS eller OFF",
+              "de": "FAST, ECO, ECO_PLUS oder OFF"
             }
           }
         ]
@@ -933,7 +949,11 @@
           "de": "Stellen Sie den minimalen Grünwert ein"
         },
         "titleFormatted": {
-          "en": "Set minimum green level to [[minimum_green_level]]"
+          "en": "Set minimum green level to [[minimum_green_level]]",
+          "no": "Still inn minimum grønt nivå til [[minimum_green_level]]",
+          "nl": "Minimum groen niveau instellen op [[minimum_green_level]]",
+          "sv": "Ställ in lägsta grönnivå till [[minimum_green_level]]",
+          "de": "Minimalen Grünwert auf [[minimum_green_level]] einstellen"
         },
         "args": [
           {
@@ -945,10 +965,18 @@
             "type": "number",
             "name": "minimum_green_level",
             "title": {
-              "en": "Minimum green level"
+              "en": "Minimum green level",
+              "no": "Minimum grønt nivå",
+              "nl": "Minimum groen niveau",
+              "sv": "Lägsta grönnivå",
+              "de": "Minimaler Grünwert"
             },
             "placeholder": {
-              "en": "Min % green power"
+              "en": "Min % green power",
+              "no": "Min. % grønn strøm",
+              "nl": "Min. % groene stroom",
+              "sv": "Lägsta % grön el",
+              "de": "Min. % Ökostrom"
             },
             "min": 0,
             "max": 100,
@@ -966,7 +994,11 @@
           "de": "Lademodus wählen"
         },
         "titleFormatted": {
-          "en": "Select charge mode to [[charge_mode_selector]]"
+          "en": "Select charge mode to [[charge_mode_selector]]",
+          "no": "Velg lademodus [[charge_mode_selector]]",
+          "nl": "Selecteer laadmodus [[charge_mode_selector]]",
+          "sv": "Välj laddningsläget [[charge_mode_selector]]",
+          "de": "Lademodus [[charge_mode_selector]] wählen"
         },
         "args": [
           {
@@ -978,34 +1010,58 @@
             "type": "dropdown",
             "name": "charge_mode_selector",
             "title": {
-              "en": "Select Charge Mode"
+              "en": "Select Charge Mode",
+              "no": "Velg lademodus",
+              "nl": "Selecteer laadmodus",
+              "sv": "Välj laddningsläge",
+              "de": "Lademodus wählen"
             },
             "placeholder": {
-              "en": "Select a value"
+              "en": "Select a value",
+              "no": "Velg en verdi",
+              "nl": "Selecteer een waarde",
+              "sv": "Välj ett värde",
+              "de": "Wert auswählen"
             },
             "values": [
               {
                 "id": "FAST",
                 "label": {
-                  "en": "Fast"
+                  "en": "Fast",
+                  "no": "Rask",
+                  "nl": "Snel",
+                  "sv": "Snabb",
+                  "de": "Schnell"
                 }
               },
               {
                 "id": "ECO",
                 "label": {
-                  "en": "Eco"
+                  "en": "Eco",
+                  "no": "Eco",
+                  "nl": "Eco",
+                  "sv": "Eco",
+                  "de": "Eco"
                 }
               },
               {
                 "id": "ECO_PLUS",
                 "label": {
-                  "en": "Eco+"
+                  "en": "Eco+",
+                  "no": "Eco+",
+                  "nl": "Eco+",
+                  "sv": "Eco+",
+                  "de": "Eco+"
                 }
               },
               {
                 "id": "OFF",
                 "label": {
-                  "en": "Off"
+                  "en": "Off",
+                  "no": "Av",
+                  "nl": "Uit",
+                  "sv": "Av",
+                  "de": "Aus"
                 }
               }
             ]
@@ -1076,7 +1132,11 @@
               "de": "Phaseneinstellung"
             },
             "placeholder": {
-              "en": "Select a value"
+              "en": "Select a value",
+              "no": "Velg en verdi",
+              "nl": "Selecteer een waarde",
+              "sv": "Välj ett värde",
+              "de": "Wert auswählen"
             },
             "values": [
               {
@@ -1123,7 +1183,11 @@
           "de": "Boost-Modus einstellen"
         },
         "titleFormatted": {
-          "en": "Set Boost mode to [[boost_mode_txt]]. End boost after [[boost_mode_kwh]] kWh, before [[boost_mode_complete_time]] o'clock for SMART"
+          "en": "Set Boost mode to [[boost_mode_txt]]. End boost after [[boost_mode_kwh]] kWh, before [[boost_mode_complete_time]] o'clock for SMART",
+          "no": "Still inn boost-modus til [[boost_mode_txt]]. Avslutt boost etter [[boost_mode_kwh]] kWh, før kl. [[boost_mode_complete_time]] for SMART",
+          "nl": "Boost-modus instellen op [[boost_mode_txt]]. Boost beëindigen na [[boost_mode_kwh]] kWh, vóór [[boost_mode_complete_time]] uur bij SMART",
+          "sv": "Ställ in boost-läge till [[boost_mode_txt]]. Avsluta boost efter [[boost_mode_kwh]] kWh, före kl. [[boost_mode_complete_time]] för SMART",
+          "de": "Boost-Modus auf [[boost_mode_txt]] einstellen. Boost nach [[boost_mode_kwh]] kWh beenden, bei SMART vor [[boost_mode_complete_time]] Uhr"
         },
         "args": [
           {
@@ -1135,10 +1199,18 @@
             "type": "text",
             "name": "boost_mode_txt",
             "title": {
-              "en": "Boost Mode"
+              "en": "Boost Mode",
+              "no": "Boost-modus",
+              "nl": "Boost-modus",
+              "sv": "Boost-läge",
+              "de": "Boost-Modus"
             },
             "placeholder": {
-              "en": "MANUAL, SMART or STOP"
+              "en": "MANUAL, SMART or STOP",
+              "no": "MANUAL, SMART eller STOP",
+              "nl": "MANUAL, SMART of STOP",
+              "sv": "MANUAL, SMART eller STOP",
+              "de": "MANUAL, SMART oder STOP"
             }
           },
           {
@@ -1149,7 +1221,11 @@
               "en": "kWh"
             },
             "placeholder": {
-              "en": "Number of kWh to boost"
+              "en": "Number of kWh to boost",
+              "no": "Antall kWh å booste",
+              "nl": "Aantal kWh om te boosten",
+              "sv": "Antal kWh att boosta",
+              "de": "Anzahl kWh für den Boost"
             }
           },
           {
@@ -1157,10 +1233,18 @@
             "name": "boost_mode_complete_time",
             "required": false,
             "title": {
-              "en": "Complete time"
+              "en": "Complete time",
+              "no": "Ferdig klokken",
+              "nl": "Tijdstip gereed",
+              "sv": "Klart klockan",
+              "de": "Fertig um"
             },
             "placeholder": {
-              "en": "Until (HHMM) 15 min interval"
+              "en": "Until (HHMM) 15 min interval",
+              "no": "Til (TTMM), intervaller på 15 min",
+              "nl": "Tot (UUMM), per 15 min",
+              "sv": "Till (TTMM), 15 minuters intervall",
+              "de": "Bis (HHMM), in 15-Minuten-Schritten"
             }
           }
         ]
@@ -1448,31 +1532,51 @@
               "de": "Lademodus"
             },
             "placeholder": {
-              "en": "Select a value"
+              "en": "Select a value",
+              "no": "Velg en verdi",
+              "nl": "Selecteer een waarde",
+              "sv": "Välj ett värde",
+              "de": "Wert auswählen"
             },
             "values": [
               {
                 "id": "FAST",
                 "label": {
-                  "en": "Fast"
+                  "en": "Fast",
+                  "no": "Rask",
+                  "nl": "Snel",
+                  "sv": "Snabb",
+                  "de": "Schnell"
                 }
               },
               {
                 "id": "ECO",
                 "label": {
-                  "en": "Eco"
+                  "en": "Eco",
+                  "no": "Eco",
+                  "nl": "Eco",
+                  "sv": "Eco",
+                  "de": "Eco"
                 }
               },
               {
                 "id": "ECO_PLUS",
                 "label": {
-                  "en": "Eco+"
+                  "en": "Eco+",
+                  "no": "Eco+",
+                  "nl": "Eco+",
+                  "sv": "Eco+",
+                  "de": "Eco+"
                 }
               },
               {
                 "id": "OFF",
                 "label": {
-                  "en": "Off"
+                  "en": "Off",
+                  "no": "Av",
+                  "nl": "Uit",
+                  "sv": "Av",
+                  "de": "Aus"
                 }
               }
             ]
@@ -1554,15 +1658,15 @@
             "en": "Reset energy meter (Total)",
             "no": "Tilbakestill strømmåler (Total)",
             "nl": "Energiemeter resetten (Total)",
-            "se": "Återställ energimätaren (Total)",
-            "de": "Energiezähler zurücksetzen (Total)"
+            "de": "Energiezähler zurücksetzen (Total)",
+            "sv": "Återställ energimätaren (Total)"
           },
           "desc": {
             "en": "Reset the total accumulated energy usage (kWh), this can not be restored.",
             "no": "Tilbakestill totalt akkumulert strømforbruk (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het totale geaccumuleerde energieverbruik (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den gesamten kumulierten Energieverbrauch (kWh) zurück, dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den totala ackumulerade energianvändningen (kWh), detta kan inte återställas."
+            "sv": "Återställ den totala ackumulerade energianvändningen (kWh), detta kan inte återställas."
           }
         },
         "button.reset_meter_ct1": {
@@ -1571,15 +1675,15 @@
             "en": "Reset energy meter (CT1)",
             "no": "Tilbakestill strømmåler (CT1)",
             "nl": "Energiemeter resetten (CT1)",
-            "se": "Återställ energimätaren (CT1)",
-            "de": "Energiezähler zurücksetzen (CT1)"
+            "de": "Energiezähler zurücksetzen (CT1)",
+            "sv": "Återställ energimätaren (CT1)"
           },
           "desc": {
             "en": "Reset the accumulated energy usage for CT1 (kWh), this can not be restored.",
             "no": "Tilbakestill akkumulert energiforbruk for CT1 (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het geaccumuleerde energieverbruik voor CT1 (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den kumulierten Energieverbrauch für CT1 (kWh) zurück, dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade energianvändningen för CT1 (kWh), detta kan inte återställas."
+            "sv": "Återställ den ackumulerade energianvändningen för CT1 (kWh), detta kan inte återställas."
           }
         },
         "button.reset_meter_ct2": {
@@ -1588,15 +1692,15 @@
             "en": "Reset energy meter (CT2)",
             "no": "Tilbakestill strømmåler (CT2)",
             "nl": "Energiemeter resetten (CT2)",
-            "se": "Återställ energimätaren (CT2)",
-            "de": "Energiezähler zurücksetzen (CT2)"
+            "de": "Energiezähler zurücksetzen (CT2)",
+            "sv": "Återställ energimätaren (CT2)"
           },
           "desc": {
             "en": "Reset the accumulated energy usage for CT2 (kWh), this can not be restored.",
             "no": "Tilbakestill akkumulert energiforbruk for CT2 (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het geaccumuleerde energieverbruik voor CT2 (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den kumulierten Energieverbrauch für CT2 (kWh) zurück, dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade energianvändningen för CT2 (kWh), detta kan inte återställas."
+            "sv": "Återställ den ackumulerade energianvändningen för CT2 (kWh), detta kan inte återställas."
           }
         },
         "button.reset_meter_ct3": {
@@ -1605,15 +1709,15 @@
             "en": "Reset energy meter (CT3)",
             "no": "Tilbakestill strømmåler (CT3)",
             "nl": "Energiemeter resetten (CT3)",
-            "se": "Återställ energimätaren (CT3)",
-            "de": "Energiezähler zurücksetzen (CT3)"
+            "de": "Energiezähler zurücksetzen (CT3)",
+            "sv": "Återställ energimätaren (CT3)"
           },
           "desc": {
             "en": "Reset the accumulated energy usage for CT3 (kWh), this can not be restored.",
             "no": "Tilbakestill akkumulert energiforbruk for CT3 (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het geaccumuleerde energieverbruik voor CT3 (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den kumulierten Energieverbrauch für CT3 (kWh) zurück, dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade energianvändningen för CT3 (kWh), detta kan inte återställas."
+            "sv": "Återställ den ackumulerade energianvändningen för CT3 (kWh), detta kan inte återställas."
           }
         },
         "button.reset_meter_generated": {
@@ -1622,15 +1726,15 @@
             "en": "Reset energy meter (Generated)",
             "no": "Tilbakestill energimåler (Generert)",
             "nl": "Energiemeter resetten (Gegenereerd)",
-            "se": "Återställ energimätare (Genererad)",
-            "de": "Energiezähler zurücksetzen (Erzeugt)"
+            "de": "Energiezähler zurücksetzen (Erzeugt)",
+            "sv": "Återställ energimätare (Genererad)"
           },
           "desc": {
             "en": "Reset the accumulated generated energy (kWh), this can not be restored.",
             "no": "Tilbakestill den akkumulerte genererte energien (kWh), denne kan ikke gjenopprettes.",
             "nl": "Reset de opgebouwde opgewekte energie (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie die akkumulierte erzeugte Energie (kWh) zurück, diese kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade genererade energin (kWh), denna kan inte återställas."
+            "sv": "Återställ den ackumulerade genererade energin (kWh), denna kan inte återställas."
           }
         },
         "button.reset_meter_diverted": {
@@ -1653,10 +1757,18 @@
         "button.reload_capabilities": {
           "maintenanceAction": true,
           "title": {
-            "en": "Reload capabilities"
+            "en": "Reload capabilities",
+            "no": "Last inn egenskaper på nytt",
+            "nl": "Mogelijkheden opnieuw laden",
+            "sv": "Ladda om funktioner",
+            "de": "Funktionen neu laden"
           },
           "desc": {
-            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order."
+            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order.",
+            "no": "Last inn sensoregenskapene på nytt. Bruk dette hvis noen mangler eller står i feil rekkefølge.",
+            "nl": "Laad de sensormogelijkheden opnieuw. Gebruik dit als er enkele ontbreken of in de verkeerde volgorde staan.",
+            "sv": "Ladda om sensorfunktionerna. Använd detta om någon saknas eller ligger i fel ordning.",
+            "de": "Sensorfunktionen neu laden. Verwenden Sie dies, wenn einige fehlen oder in der falschen Reihenfolge stehen."
           }
         },
         "measure_power": {
@@ -1745,7 +1857,11 @@
                 "de": "Site-Name"
               },
               "hint": {
-                "en": "Name of location for the myenergi Hub."
+                "en": "Name of location for the myenergi Hub.",
+                "no": "Navn på plasseringen til myenergi-huben.",
+                "nl": "Naam van de locatie van de myenergi-hub.",
+                "sv": "Namn på platsen för myenergi-hubben.",
+                "de": "Name des Standorts des myenergi-Hubs."
               }
             },
             {
@@ -1760,7 +1876,11 @@
                 "de": "Seriennummer des Hub"
               },
               "hint": {
-                "en": "Serial number of the myenergi Hub."
+                "en": "Serial number of the myenergi Hub.",
+                "no": "Serienummeret til myenergi-huben.",
+                "nl": "Serienummer van de myenergi-hub.",
+                "sv": "Serienummer för myenergi-hubben.",
+                "de": "Seriennummer des myenergi-Hubs."
               }
             },
             {
@@ -1775,7 +1895,11 @@
                 "de": "Eddi-Seriennummer"
               },
               "hint": {
-                "en": "Eddi serial number."
+                "en": "Eddi serial number.",
+                "no": "Serienummeret til Eddi.",
+                "nl": "Serienummer van de Eddi.",
+                "sv": "Eddins serienummer.",
+                "de": "Seriennummer des Eddi."
               }
             }
           ]
@@ -1858,7 +1982,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av det totale energiforbruket. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het totale energieverbruik. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av den totala energiförbrukningen. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Gesamtenergieverbrauch einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -1876,7 +2004,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the energi consumption for CT1. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the energi consumption for CT1. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av energiforbruket for CT1. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT1. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av energiförbrukningen för CT1. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Energieverbrauch von CT1 einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -1894,7 +2026,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the energi consumption for CT2. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the energi consumption for CT2. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av energiforbruket for CT2. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT2. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av energiförbrukningen för CT2. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Energieverbrauch von CT2 einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -1912,7 +2048,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the energi consumption for CT3. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the energi consumption for CT3. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av energiforbruket for CT3. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT3. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av energiförbrukningen för CT3. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Energieverbrauch von CT3 einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -1930,7 +2070,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the generated energi. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the generated energi. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av den genererte energien. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan de opgewekte energie. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av den genererade energin. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können der erzeugten Energie einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -2101,24 +2245,32 @@
             "en": "Reset energy meter",
             "no": "Tilbakestill strømmåler",
             "nl": "Reset energiemeter",
-            "se": "Återställ energimätaren",
-            "de": "Energiezähler zurücksetzen"
+            "de": "Energiezähler zurücksetzen",
+            "sv": "Återställ energimätaren"
           },
           "desc": {
             "en": "Reset the accumulated energy usage (kWh), this can not be restored.",
             "no": "Tilbakestill akkumulert strømforbruk (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het geaccumuleerde stroomverbruik (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den kumulierten Stromverbrauch zurück (kWh), dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
+            "sv": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
           }
         },
         "button.reload_capabilities": {
           "maintenanceAction": true,
           "title": {
-            "en": "Reload capabilities"
+            "en": "Reload capabilities",
+            "no": "Last inn egenskaper på nytt",
+            "nl": "Mogelijkheden opnieuw laden",
+            "sv": "Ladda om funktioner",
+            "de": "Funktionen neu laden"
           },
           "desc": {
-            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order."
+            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order.",
+            "no": "Last inn sensoregenskapene på nytt. Bruk dette hvis noen mangler eller står i feil rekkefølge.",
+            "nl": "Laad de sensormogelijkheden opnieuw. Gebruik dit als er enkele ontbreken of in de verkeerde volgorde staan.",
+            "sv": "Ladda om sensorfunktionerna. Använd detta om någon saknas eller ligger i fel ordning.",
+            "de": "Sensorfunktionen neu laden. Verwenden Sie dies, wenn einige fehlen oder in der falschen Reihenfolge stehen."
           }
         },
         "measure_power": {
@@ -2188,7 +2340,11 @@
                 "de": "Site-Name"
               },
               "hint": {
-                "en": "Name of location for the myenergi Hub."
+                "en": "Name of location for the myenergi Hub.",
+                "no": "Navn på plasseringen til myenergi-huben.",
+                "nl": "Naam van de locatie van de myenergi-hub.",
+                "sv": "Namn på platsen för myenergi-hubben.",
+                "de": "Name des Standorts des myenergi-Hubs."
               }
             },
             {
@@ -2203,7 +2359,11 @@
                 "de": "Seriennummer des Hub"
               },
               "hint": {
-                "en": "Serial number of the myenergi Hub."
+                "en": "Serial number of the myenergi Hub.",
+                "no": "Serienummeret til myenergi-huben.",
+                "nl": "Serienummer van de myenergi-hub.",
+                "sv": "Serienummer för myenergi-hubben.",
+                "de": "Seriennummer des myenergi-Hubs."
               }
             },
             {
@@ -2218,7 +2378,11 @@
                 "de": "Harvi-Seriennummer"
               },
               "hint": {
-                "en": "Harvi serial number."
+                "en": "Harvi serial number.",
+                "no": "Serienummeret til Harvi.",
+                "nl": "Serienummer van de Harvi.",
+                "sv": "Harvins serienummer.",
+                "de": "Seriennummer des Harvi."
               }
             }
           ]
@@ -2248,7 +2412,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av det totale energiforbruket. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het totale energieverbruik. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av den totala energiförbrukningen. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Gesamtenergieverbrauch einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -2491,10 +2659,18 @@
         "button.reload_capabilities": {
           "maintenanceAction": true,
           "title": {
-            "en": "Reload capabilities"
+            "en": "Reload capabilities",
+            "no": "Last inn egenskaper på nytt",
+            "nl": "Mogelijkheden opnieuw laden",
+            "sv": "Ladda om funktioner",
+            "de": "Funktionen neu laden"
           },
           "desc": {
-            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order."
+            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order.",
+            "no": "Last inn sensoregenskapene på nytt. Bruk dette hvis noen mangler eller står i feil rekkefølge.",
+            "nl": "Laad de sensormogelijkheden opnieuw. Gebruik dit als er enkele ontbreken of in de verkeerde volgorde staan.",
+            "sv": "Ladda om sensorfunktionerna. Använd detta om någon saknas eller ligger i fel ordning.",
+            "de": "Sensorfunktionen neu laden. Verwenden Sie dies, wenn einige fehlen oder in der falschen Reihenfolge stehen."
           }
         },
         "measure_power": {
@@ -2595,24 +2771,32 @@
             "en": "Reset energy meter",
             "no": "Tilbakestill strømmåler",
             "nl": "Reset energiemeter",
-            "se": "Återställ energimätaren",
-            "de": "Energiezähler zurücksetzen"
+            "de": "Energiezähler zurücksetzen",
+            "sv": "Återställ energimätaren"
           },
           "desc": {
             "en": "Reset the accumulated energy usage (kWh), this can not be restored.",
             "no": "Tilbakestill akkumulert strømforbruk (kWh), dette kan ikke gjenopprettes.",
             "nl": "Reset het geaccumuleerde stroomverbruik (kWh), dit kan niet worden hersteld.",
             "de": "Setzen Sie den kumulierten Stromverbrauch zurück (kWh), dieser kann nicht wiederhergestellt werden.",
-            "se": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
+            "sv": "Återställ den ackumulerade strömförbrukningen (kWh), detta kan inte återställas"
           }
         },
         "button.reload_capabilities": {
           "maintenanceAction": true,
           "title": {
-            "en": "Reload capabilities"
+            "en": "Reload capabilities",
+            "no": "Last inn egenskaper på nytt",
+            "nl": "Mogelijkheden opnieuw laden",
+            "sv": "Ladda om funktioner",
+            "de": "Funktionen neu laden"
           },
           "desc": {
-            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order."
+            "en": "Reload sensor capabilities. Use this to reload sensor capabilities in case some of them are missing or are out of order.",
+            "no": "Last inn sensoregenskapene på nytt. Bruk dette hvis noen mangler eller står i feil rekkefølge.",
+            "nl": "Laad de sensormogelijkheden opnieuw. Gebruik dit als er enkele ontbreken of in de verkeerde volgorde staan.",
+            "sv": "Ladda om sensorfunktionerna. Använd detta om någon saknas eller ligger i fel ordning.",
+            "de": "Sensorfunktionen neu laden. Verwenden Sie dies, wenn einige fehlen oder in der falschen Reihenfolge stehen."
           }
         },
         "measure_power": {
@@ -2683,7 +2867,11 @@
                 "de": "Site-Name"
               },
               "hint": {
-                "en": "Name of location for the myenergi Hub."
+                "en": "Name of location for the myenergi Hub.",
+                "no": "Navn på plasseringen til myenergi-huben.",
+                "nl": "Naam van de locatie van de myenergi-hub.",
+                "sv": "Namn på platsen för myenergi-hubben.",
+                "de": "Name des Standorts des myenergi-Hubs."
               }
             },
             {
@@ -2698,7 +2886,11 @@
                 "de": "Seriennummer des Hub"
               },
               "hint": {
-                "en": "Serial number of the myenergi Hub."
+                "en": "Serial number of the myenergi Hub.",
+                "no": "Serienummeret til myenergi-huben.",
+                "nl": "Serienummer van de myenergi-hub.",
+                "sv": "Serienummer för myenergi-hubben.",
+                "de": "Seriennummer des myenergi-Hubs."
               }
             },
             {
@@ -2713,7 +2905,11 @@
                 "de": "Zappi-Seriennummer"
               },
               "hint": {
-                "en": "Zappi serial number."
+                "en": "Zappi serial number.",
+                "no": "Serienummeret til Zappi.",
+                "nl": "Serienummer van de Zappi.",
+                "sv": "Zappins serienummer.",
+                "de": "Seriennummer des Zappi."
               }
             }
           ]
@@ -2743,7 +2939,11 @@
                 "en": "kWh"
               },
               "hint": {
-                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero."
+                "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                "no": "Du kan legge til en justering av det totale energiforbruket. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
+                "nl": "U kunt een correctie toevoegen aan het totale energieverbruik. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
+                "sv": "Du kan lägga till en justering av den totala energiförbrukningen. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
+                "de": "Sie können dem Gesamtenergieverbrauch einen Offset hinzufügen. Der Wert wird zum aktuellen Energiewert addiert und das Feld wird wieder auf null gesetzt."
               }
             },
             {
@@ -4482,7 +4682,11 @@
     "minimum_green_level": {
       "type": "number",
       "title": {
-        "en": "Minimum green level"
+        "en": "Minimum green level",
+        "no": "Minimum grønt nivå",
+        "nl": "Minimum groen niveau",
+        "sv": "Lägsta grönnivå",
+        "de": "Minimaler Grünwert"
       },
       "getable": true,
       "setable": false,
@@ -4499,7 +4703,11 @@
     "set_minimum_green_level": {
       "type": "number",
       "title": {
-        "en": "Set minimum green level"
+        "en": "Set minimum green level",
+        "no": "Still inn minimum grønt nivå",
+        "nl": "Minimum groen niveau instellen",
+        "sv": "Ställ in lägsta grönnivå",
+        "de": "Minimalen Grünwert einstellen"
       },
       "getable": true,
       "setable": true,

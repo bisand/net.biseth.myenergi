@@ -1,7 +1,11 @@
 {
     "type": "number",
     "title": {
-        "en": "Set minimum green level"
+        "en": "Set minimum green level",
+        "no": "Still inn minimum grønt nivå",
+        "nl": "Minimum groen niveau instellen",
+        "sv": "Ställ in lägsta grönnivå",
+        "de": "Minimalen Grünwert einstellen"
     },
     "getable": true,
     "setable": true,
