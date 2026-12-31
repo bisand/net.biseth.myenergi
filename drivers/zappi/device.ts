@@ -407,6 +407,8 @@ export class ZappiDevice extends MyEnergiDevice {
     const chargerStatusText = this.getChargerStatusText(this._chargerStatus, this._deviceState);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
+      if (chargerStatusText === ZappiStatusText.ChargeComplete)
+        this.triggerChargingCompleteFlow();
     }
     this._lastChargerStatusText = chargerStatusText;
 
@@ -507,6 +509,15 @@ export class ZappiDevice extends MyEnergiDevice {
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargerStatusFlow(this, tokens, state);
     });
+  }
+
+  /** Trigger charging complete flows, with the energy of the session in kWh. */
+  private triggerChargingCompleteFlow(): void {
+    const tokens = { charged_energy: this._chargeAdded };
+
+    this.driver.ready().then(() => {
+      (this.driver as ZappiDriver).triggerChargingCompleteFlow(this, tokens, {});
+    }).catch(this.logError);
   }
 
   /**

@@ -263,6 +263,44 @@
         ]
       },
       {
+        "id": "charging_complete",
+        "title": {
+          "en": "Charging complete",
+          "no": "Lading fullført",
+          "nl": "Laden voltooid",
+          "sv": "Laddningen är klar",
+          "de": "Ladevorgang abgeschlossen"
+        },
+        "hint": {
+          "en": "When Zappi reports that the charge of the connected car is complete",
+          "no": "Når Zappi melder at ladingen av den tilkoblede bilen er fullført",
+          "nl": "Wanneer Zappi meldt dat het laden van de verbonden EV voltooid is",
+          "sv": "När Zappi meddelar att laddningen av den anslutna bilen är klar",
+          "de": "Wenn Zappi meldet, dass der Ladevorgang des angeschlossenen EV abgeschlossen ist"
+        },
+        "tokens": [
+          {
+            "name": "charged_energy",
+            "type": "number",
+            "title": {
+              "en": "Energy charged (kWh)",
+              "no": "Ladet energi (kWh)",
+              "nl": "Geladen energie (kWh)",
+              "sv": "Laddad energi (kWh)",
+              "de": "Geladene Energie (kWh)"
+            },
+            "example": 12.5
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=zappi"
+          }
+        ]
+      },
+      {
         "id": "charge_mode_changed",
         "title": {
           "en": "Charge mode changed",

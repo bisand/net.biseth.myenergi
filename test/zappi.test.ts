@@ -305,6 +305,20 @@ describe('Zappi trigger cards', () => {
         ]);
     });
 
+    it('triggers once when the charge is complete, with the charged energy', async () => {
+        await start({ status: status({ pst: 'C2', sta: 3 }) });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
+        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5 }]);
+    });
+
+    it('does not call a charge complete when it already was, or when the car is unplugged', async () => {
+        await start({ status: status({ pst: 'C2', sta: 5 }) });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5 }));
+        await fake.publish('zappi', status({ pst: 'A', sta: 5 }));
+        assert.equal(triggered('charging_complete').length, 0);
+    });
+
     it('triggers when the car is disconnected and connected', async () => {
         await start();
         await fake.publish('zappi', status({ pst: 'A' }));
