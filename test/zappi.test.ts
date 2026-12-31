@@ -309,7 +309,37 @@ describe('Zappi trigger cards', () => {
         await start({ status: status({ pst: 'C2', sta: 3 }) });
         await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
         await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
-        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5 }]);
+        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5, charging_time: 0, peak_power: 0 }]);
+    });
+
+    it('counts the time spent charging and the highest power of the session', async () => {
+        const charging = (power: number, che: number) => status({ pst: 'C2', sta: 3, ectp1: power, che });
+        const { device } = await start();
+        const read = async (data: object) => {
+            clock.advance(60);
+            await fake.publish('zappi', data);
+        };
+        await read(charging(3600, 1));
+        await read(charging(7200, 2));
+        // A pause is not time spent charging.
+        await read(status({ pst: 'C2', sta: 1, che: 3 }));
+        await read(status({ pst: 'C2', sta: 1, che: 3 }));
+        await read(charging(1400, 3));
+        await read(status({ pst: 'C2', sta: 5, che: 4 }));
+        assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 4, charging_time: 3, peak_power: 7200 });
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 180000, peakPower: 7200, energy: 4 });
+
+        await read(status({ pst: 'A' }));
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 0, peakPower: 0, energy: 0 });
+    });
+
+    it('keeps the session over a restart of the app', async () => {
+        await start({
+            status: status({ pst: 'C2', sta: 3, che: 5 }),
+            beforeInit: (device) => { device.store.chargeSession = { chargingMs: 600000, peakPower: 7200, energy: 5 }; },
+        });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 5 }));
+        assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 5, charging_time: 10, peak_power: 7200 });
     });
 
     it('does not call a charge complete when it already was, or when the car is unplugged', async () => {

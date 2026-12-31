@@ -20,6 +20,15 @@ const COMMAND_CONFIRMED = 254;
 const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
+/** What the charge of the connected car has done so far. */
+interface ChargeSession {
+  chargingMs: number;
+  peakPower: number;
+  energy: number;
+}
+
+const NEW_SESSION: ChargeSession = { chargingMs: 0, peakPower: 0, energy: 0 };
+
 export class ZappiDevice extends MyEnergiDevice {
 
   protected readonly deviceType = 'zappi';
@@ -87,6 +96,9 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastBoostState = value;
   }
   private _lastEvConnected = false;
+  private _session: ChargeSession = NEW_SESSION;
+  private _sessionReadAt = 0;
+  private _sessionCharging = false;
   // False until the hub has answered. Nothing is written before that.
   private _hasStatus = false;
   private _lastChargedTodayFetch: Date | null = null;
@@ -162,6 +174,7 @@ export class ZappiDevice extends MyEnergiDevice {
     this._settings = this.getSettings();
     this.identify();
     this._lastOnState = this.getStoreValue('lastOnState') ?? this._lastOnState;
+    this._session = this.getStoreValue('chargeSession') ?? NEW_SESSION;
 
     try {
       // Collect data.
@@ -405,6 +418,7 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastEvConnected = evConnected;
 
     const chargerStatusText = this.getChargerStatusText(this._chargerStatus, this._deviceState);
+    this.updateChargeSession(evConnected, chargerStatusText);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
       if (chargerStatusText === ZappiStatusText.ChargeComplete)
@@ -414,6 +428,32 @@ export class ZappiDevice extends MyEnergiDevice {
 
     this.detectChanges(chargerStatusText, initializing);
     this._hasStatus = true;
+  }
+
+  /**
+   * Follow the time spent charging and the highest power while the car is
+   * connected. Kept in the store, so that a restart of the app does not lose it.
+   */
+  private updateChargeSession(evConnected: boolean, statusText: ZappiStatusText): void {
+    const now = Date.now();
+    const gap = now - this._sessionReadAt;
+    const charging = statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting;
+    // Less energy than before means a new session, begun while the app was off.
+    const previous = evConnected && this._chargeAdded >= this._session.energy ? this._session : NEW_SESSION;
+    const session: ChargeSession = evConnected
+      ? {
+        chargingMs: previous.chargingMs + (this._sessionCharging && gap <= this.maxEnergyGapSeconds * 1000 ? gap : 0),
+        peakPower: charging ? Math.max(previous.peakPower, this._chargingPower) : previous.peakPower,
+        energy: this._chargeAdded,
+      }
+      : NEW_SESSION;
+    this._sessionReadAt = now;
+    this._sessionCharging = evConnected && charging;
+
+    if (session.chargingMs === this._session.chargingMs && session.peakPower === this._session.peakPower && session.energy === this._session.energy)
+      return;
+    this._session = session;
+    this.setStoreValue('chargeSession', session).catch(this.logError);
   }
 
   /**
@@ -511,9 +551,13 @@ export class ZappiDevice extends MyEnergiDevice {
     });
   }
 
-  /** Trigger charging complete flows, with the energy of the session in kWh. */
+  /** Trigger charging complete flows, with what the session has done. */
   private triggerChargingCompleteFlow(): void {
-    const tokens = { charged_energy: this._chargeAdded };
+    const tokens = {
+      charged_energy: this._chargeAdded,
+      charging_time: Math.round(this._session.chargingMs / 60000),
+      peak_power: Math.round(this._session.peakPower),
+    };
 
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargingCompleteFlow(this, tokens, {});

@@ -693,6 +693,30 @@
                         "de": "Geladene Energie (kWh)"
                     },
                     "example": 12.5
+                },
+                {
+                    "name": "charging_time",
+                    "type": "number",
+                    "title": {
+                        "en": "Time spent charging (minutes)",
+                        "no": "Ladetid (minutter)",
+                        "nl": "Laadtijd (minuten)",
+                        "sv": "Laddningstid (minuter)",
+                        "de": "Ladezeit (Minuten)"
+                    },
+                    "example": 185
+                },
+                {
+                    "name": "peak_power",
+                    "type": "number",
+                    "title": {
+                        "en": "Highest charging power (W)",
+                        "no": "Høyeste ladeeffekt (W)",
+                        "nl": "Hoogste laadvermogen (W)",
+                        "sv": "Högsta laddeffekt (W)",
+                        "de": "Höchste Ladeleistung (W)"
+                    },
+                    "example": 7200
                 }
             ]
         },
