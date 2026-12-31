@@ -12,6 +12,7 @@
     "boostOff": "Boost ist nicht verfügbar, solange der Lademodus Aus ist.",
     "boostStopOff": "Ein Boost kann nicht gestartet oder gestoppt werden, solange der Lademodus Aus ist.",
     "boostFailed": "Der Boost konnte nicht geändert werden.",
+    "boostUnconfirmed": "Die Zappi hat den Boost nicht bestätigt. Er startet vielleicht später oder gar nicht.",
     "failed": "Die Zappi konnte nicht gelesen werden.",
     "modeFailed": "Der Lademodus konnte nicht geändert werden.",
     "noDevice": "Wähle eine Zappi in den Widget-Einstellungen.",

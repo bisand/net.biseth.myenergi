@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { ZappiBoostMode } from 'myenergi-api';
 import { readProjectJson } from './support/homey';
-import { createDevice, createHomey, FakeHomey, flush, SERIAL } from './support/harness';
+import { createDevice, createHomey, FakeHomey, flush, SERIAL, useFakeClock } from './support/harness';
 import { getFakeZappiData } from '../tools';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -361,6 +361,27 @@ describe('widget page', () => {
         get('#boostStart').click();
         await flush();
         assert.deepEqual(fake.hub.callsTo('setZappiBoostMode').at(-1), [SERIAL, ZappiBoostMode.Manual, 100, '0000']);
+    });
+
+    it('says when the Zappi has not confirmed a boost', async () => {
+        const clock = useFakeClock();
+        try {
+            fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
+            await fake.publish('zappi', { ...status(), bss: 0, sbk: 0 });
+            await open();
+            get('#boostStart').click();
+            await flush();
+            assert.equal(get('#error').hidden, true);
+            clock.advance(31);
+            await fake.publish('zappi', { ...status(), bss: 0, sbk: 0, cmt: 7 });
+            await refresh();
+            assert.match(get('#error').textContent, /not confirmed the boost/);
+            await fake.publish('zappi', { ...status(), bss: 0, sbk: 0, bsm: 1, tbk: 19, cmt: 254 });
+            await refresh();
+            assert.equal(get('#error').hidden, true);
+        } finally {
+            clock.restore();
+        }
     });
 
     it('says when a boost change could not be saved', async () => {

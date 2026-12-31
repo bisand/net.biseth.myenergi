@@ -12,6 +12,7 @@
     "boostOff": "Boost is niet beschikbaar zolang de laadmodus Uit is.",
     "boostStopOff": "Een boost kan niet worden gestart of gestopt zolang de laadmodus Uit is.",
     "boostFailed": "De boost kon niet worden gewijzigd.",
+    "boostUnconfirmed": "De Zappi heeft de boost niet bevestigd. Die start misschien later of helemaal niet.",
     "failed": "De Zappi kon niet worden gelezen.",
     "modeFailed": "De laadmodus kon niet worden gewijzigd.",
     "noDevice": "Kies een Zappi in de widgetinstellingen.",

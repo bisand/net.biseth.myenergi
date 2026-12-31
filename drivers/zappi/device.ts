@@ -14,6 +14,10 @@ import { ZappiStatusText } from './ZappiStatusText';
 // Single charges set from Homey carry this name, so they can be replaced
 // and removed without touching the ones made in the myenergi app.
 const SINGLE_CHARGE_NAME = 'Homey';
+// The command counter in the status (cmt) when the Zappi has taken the last command.
+const COMMAND_CONFIRMED = 254;
+// A boost that was never confirmed is not worth telling about for longer.
+const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
 const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
 export class ZappiDevice extends MyEnergiDevice {
@@ -42,6 +46,13 @@ export class ZappiDevice extends MyEnergiDevice {
   private _lastBoostMode: ZappiBoostMode | null = null;
   private _chargeModeCommandedAt = 0;
   private _boostModeCommandedAt = 0;
+  // The boost started here, until a status shows that the Zappi took it.
+  private _boostAwaited: ZappiBoostMode | null = null;
+  private _boostUnconfirmed = false;
+  /** myenergi accepted a boost from Homey, but the Zappi has not confirmed it. */
+  public get boostUnconfirmed(): boolean {
+    return this._boostUnconfirmed && Date.now() - this._boostModeCommandedAt < BOOST_UNCONFIRMED_MS;
+  }
   private _greenLevelCommandedAt = 0;
   private _phaseSettingCommandedAt = 0;
   private _chargerStatus: ZappiStatus = ZappiStatus.EvDisconnected;
@@ -350,6 +361,11 @@ export class ZappiDevice extends MyEnergiDevice {
     // The same goes for the boost after a boost command.
     if (Date.now() - this._boostModeCommandedAt >= COMMAND_SETTLE_MS) {
       this._boostMode = (zappi.bsm === 1 && zappi.tbk ? ZappiBoostMode.Manual : (zappi.bss === 1 ? ZappiBoostMode.Smart : ZappiBoostMode.Stop));
+      // Only the boost itself ends the wait: the counter can still be the one of
+      // the command before. Without a counter nothing is reported.
+      if (this._boostMode === this._boostAwaited)
+        this._boostAwaited = null;
+      this._boostUnconfirmed = this._boostAwaited !== null && (zappi.cmt ?? COMMAND_CONFIRMED) !== COMMAND_CONFIRMED;
       this._boostManualKwh = zappi.tbk ? zappi.tbk : 0;
       this._boostSmartKwh = zappi.sbk ? zappi.sbk : 0;
       this._boostManualKwhRemaining = (zappi.bsm === 1) ? Math.max(0, this._boostManualKwh - this._chargeAdded) : 0;
@@ -604,6 +620,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._chargeMode = chargeMode;
     this.rememberOnState(chargeMode);
     this._chargeModeCommandedAt = Date.now();
+    this._boostAwaited = null;
+    this._boostUnconfirmed = false;
     this.updateChargeMode(chargeMode, true);
   }
 
@@ -848,6 +866,8 @@ export class ZappiDevice extends MyEnergiDevice {
       this.setCapabilityValue('zappi_boost_kwh_remaining', remaining).catch(this.logError);
       this.setCapabilityValue('zappi_boost_time', boostTime).catch(this.logError);
       this._boostModeCommandedAt = Date.now();
+      this._boostAwaited = boostMode === ZappiBoostMode.Stop ? null : boostMode;
+      this._boostUnconfirmed = false;
       this.updateBoostMode(boostMode, true);
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
     } catch (error) {

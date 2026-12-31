@@ -12,6 +12,7 @@
     "boostOff": "Boost is not available while the charge mode is Off.",
     "boostStopOff": "Boost cannot be started or stopped while the charge mode is Off.",
     "boostFailed": "Could not change the boost.",
+    "boostUnconfirmed": "The Zappi has not confirmed the boost. It may start late or not at all.",
     "failed": "Could not read the Zappi.",
     "modeFailed": "Could not change the charge mode.",
     "noDevice": "Choose a Zappi in the widget settings.",
