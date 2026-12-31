@@ -256,7 +256,7 @@ describe('widget page', () => {
         assert.deepEqual(fake.hub.callsTo('setZappiBoostMode').at(-1), [SERIAL, ZappiBoostMode.Manual, 15, '0000']);
         assert.equal(get('#boost').hidden, false);
         assert.equal(get('#boostStop').hidden, false);
-        assert.match(get('#boostText').textContent, /15\.0 kWh/);
+        assert.match(get('#boostText').textContent, /15[.,]0 kWh/);
 
         get('#boostStop').click();
         await flush();
@@ -272,7 +272,7 @@ describe('widget page', () => {
         input.dispatchEvent(new window.Event('input'));
         assert.equal(get('#boostStart').disabled, true);
         assert.equal(get('#boostHint').hidden, false);
-        assert.match(get('#boostHint').textContent, /8\.4 kWh/);
+        assert.match(get('#boostHint').textContent, /8[.,]4 kWh/);
 
         get('#boostStart').click();
         await flush();
