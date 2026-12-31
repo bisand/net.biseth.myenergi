@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { Libbi, LibbiMode, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { calculateDirectionalEnergy, calculateEnergy, getTariffBands, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, calculateEnergy, COMMAND_SETTLE_MS, getTariffBands, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
 import { LibbiModeText } from './LibbiModeText';
@@ -57,6 +57,7 @@ export class LibbiDevice extends MyEnergiDevice {
   private _lastPowerMeasurement = 0;
   private _lastEnergyCalculation: Date = new Date();
   private _lastChargeSetupRefresh = 0;
+  private _modeCommandedAt = 0;
   private _syncingAccountCapabilities = false;
 
   /**
@@ -188,7 +189,9 @@ export class LibbiDevice extends MyEnergiDevice {
   private calculateValues(libbi: Libbi) {
     this._stateOfCharge = libbi.soc ? libbi.soc : 0;
     this._state = libbi.sta ? libbi.sta : 0;
-    this._mode = this.getModeText(libbi.lmo);
+    // Shortly after a command, the status can still have the old mode.
+    if (Date.now() - this._modeCommandedAt >= COMMAND_SETTLE_MS)
+      this._mode = this.getModeText(libbi.lmo);
     // The div field is the live battery power: positive while charging,
     // negative while discharging — the same convention Homey Energy
     // expects from a home battery's measure_power.
@@ -307,6 +310,7 @@ export class LibbiDevice extends MyEnergiDevice {
         throw new Error(JSON.stringify(result));
       }
       this._mode = modeText as LibbiModeText;
+      this._modeCommandedAt = Date.now();
       this.setCapabilityValue('libbi_mode_selector', `${modeText}`).catch(this.logError);
       this.log(`Libbi mode changed to ${modeText}`);
     } catch (error) {
