@@ -12,6 +12,7 @@
     "boostOff": "Boost kan inte startas när laddläget är Av.",
     "boostStopOff": "Boost kan inte startas eller stoppas när laddläget är Av.",
     "boostFailed": "Kunde inte ändra boost.",
+    "boostUnconfirmed": "Zappi har inte bekräftat boosten. Den kan starta sent eller inte alls.",
     "failed": "Kunde inte läsa Zappi.",
     "modeFailed": "Kunde inte byta laddläge.",
     "noDevice": "Välj en Zappi i widgetens inställningar.",

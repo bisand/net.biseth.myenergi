@@ -307,7 +307,7 @@
                     if (busy)
                         return;
                     if (Date.now() >= actionErrorUntil)
-                        showError('');
+                        showError(state.boostUnconfirmed ? t('boostUnconfirmed') : '');
                     render(state);
                 } catch (error) {
                     // The values may belong to a Zappi that is gone.

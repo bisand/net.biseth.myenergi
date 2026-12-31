@@ -229,6 +229,54 @@ describe('Zappi boost after a command', () => {
         assert.deepEqual(shown(device).slice(0, 3), [ZappiBoostModeText.Stop, 0, 0]);
     });
 
+    it('says that the Zappi has not confirmed a boost, until it does', async () => {
+        const { device } = await start();
+        await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Manual), 10);
+        await fake.publish('zappi', status({ cmt: 3 }));
+        assert.equal(device.boostUnconfirmed, false);
+        clock.advance(31);
+        // The status can still have the confirmation of the command before.
+        await fake.publish('zappi', status({ cmt: 254 }));
+        assert.equal(device.boostUnconfirmed, false);
+        await fake.publish('zappi', status({ cmt: 7 }));
+        assert.equal(device.boostUnconfirmed, true);
+        await fake.publish('zappi', status({ cmt: 254, bsm: 1, tbk: 10 }));
+        assert.equal(device.boostUnconfirmed, false);
+        // The boost is over, and a later command has not been confirmed yet.
+        await fake.publish('zappi', status({ cmt: 2 }));
+        assert.equal(device.boostUnconfirmed, false);
+    });
+
+    it('forgets an unconfirmed boost after a stop, a new charge mode or a while', async () => {
+        const { device } = await start();
+        const unconfirmed = async () => {
+            await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Manual), 10);
+            clock.advance(31);
+            await fake.publish('zappi', status({ cmt: 20 }));
+            assert.equal(device.boostUnconfirmed, true);
+        };
+        await unconfirmed();
+        await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Stop));
+        clock.advance(31);
+        await fake.publish('zappi', status({ cmt: 20 }));
+        assert.equal(device.boostUnconfirmed, false);
+        await unconfirmed();
+        await device.setChargeMode(1);
+        await fake.publish('zappi', status({ cmt: 20 }));
+        assert.equal(device.boostUnconfirmed, false);
+        await unconfirmed();
+        clock.advance(10 * 60);
+        assert.equal(device.boostUnconfirmed, false);
+    });
+
+    it('says nothing about a boost when the status has no command counter', async () => {
+        const { device } = await start();
+        await device.setBoostMode(device.getBoostMode(ZappiBoostModeText.Manual), 10);
+        clock.advance(31);
+        await fake.publish('zappi', status({ cmt: undefined }));
+        assert.equal(device.boostUnconfirmed, false);
+    });
+
     it('shows what remains of a boost when nothing is charged yet', async () => {
         const { device } = await start({ status: status({ bsm: 1, tbk: 10, che: undefined }) });
         assert.equal(device.getCapabilityValue('zappi_boost_kwh_remaining'), 10);

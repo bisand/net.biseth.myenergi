@@ -40,6 +40,7 @@ function status(device: ZappiDevice) {
                 until: boost === 'SMART' ? value('zappi_boost_time') : null,
             }
             : null,
+        boostUnconfirmed: device.boostUnconfirmed,
     };
 }
 
