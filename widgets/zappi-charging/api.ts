@@ -15,6 +15,11 @@ function findZappi(homey: any, zappiId: string): ZappiDevice {
     return device;
 }
 
+// The Zappi keeps the energy of the last session after the car is unplugged.
+function isCarUnplugged(device: ZappiDevice): boolean {
+    return device.getCapabilityValue('charger_status_txt') === 'EV_DISCONNECTED';
+}
+
 /** What the widget shows, from the values the device already has. */
 function status(device: ZappiDevice) {
     const value = (name: string) => device.getCapabilityValue(name);
@@ -30,7 +35,7 @@ function status(device: ZappiDevice) {
         energy: Number(value('charge_session_consumption')) || 0,
         boost: (boost === 'MANUAL' || boost === 'SMART') && target > 0
             ? {
-                done: Math.max(0, target - remaining),
+                done: isCarUnplugged(device) ? 0 : Math.max(0, target - remaining),
                 target,
                 until: boost === 'SMART' ? value('zappi_boost_time') : null,
             }
@@ -74,7 +79,7 @@ module.exports = {
             throw new Error(`Boost energy must be a whole number from ${MIN_BOOST_KWH} to ${MAX_BOOST_KWH} kWh.`);
         // The widget asks for extra energy, but the Zappi counts what the session
         // has already charged towards a manual boost target.
-        const charged = Number(device.getCapabilityValue('charge_session_consumption')) || 0;
+        const charged = isCarUnplugged(device) ? 0 : Number(device.getCapabilityValue('charge_session_consumption')) || 0;
         await device.setBoostMode(ZappiBoostMode.Manual, Math.ceil(charged + kwh), '0000');
         return status(device);
     },

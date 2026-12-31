@@ -76,6 +76,15 @@ describe('widget API', () => {
         assert.equal(state.boost.until, null);
     });
 
+    it('does not count the last session when no car is connected', async () => {
+        fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
+        await fake.publish('zappi', { ...status(), pst: 'A' });
+        const state = await api.startBoost({ homey: homeyWith(device), body: { zappiId: SERIAL, kwh: 10 } });
+        assert.deepEqual(fake.hub.callsTo('setZappiBoostMode'), [[SERIAL, ZappiBoostMode.Manual, 10, '0000']]);
+        assert.equal(state.boost.target, 10);
+        assert.equal(state.boost.done, 0);
+    });
+
     it('refuses a manual boost that is not a whole number from 1 to 100', async () => {
         fake.hub.answers.setZappiBoostMode = () => ({ status: 0 });
         await fake.publish('zappi', { ...status(), che: 0 });
