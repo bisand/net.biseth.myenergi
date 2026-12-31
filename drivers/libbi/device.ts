@@ -1,7 +1,7 @@
 import { MyEnergiDevice } from '../../services/MyEnergiDevice';
 import { Libbi, LibbiMode, MyEnergiAccount } from 'myenergi-api';
 import { MyEnergiApp } from '../../app';
-import { calculateDirectionalEnergy, calculateEnergy, COMMAND_SETTLE_MS, getTariffBands, isCommandSuccessful } from '../../tools';
+import { calculateDirectionalEnergy, calculateEnergy, COMMAND_SETTLE_MS, getTariffBands, TariffInputError, isCommandSuccessful } from '../../tools';
 import { LibbiDriver } from './driver';
 import { LibbiData } from './LibbiData';
 import { LibbiModeText } from './LibbiModeText';
@@ -39,7 +39,6 @@ const DISCHARGING_STATES = [6, 8];
 
 // The charge from grid setup rarely changes, and comes from a separate API.
 const CHARGE_SETUP_REFRESH_INTERVAL = 5 * 60 * 1000;
-const ACCOUNT_REQUIRED_MESSAGE = 'Charge from grid needs your myenergi account email and password. Add them under the myenergi app settings.';
 
 export class LibbiDevice extends MyEnergiDevice {
 
@@ -302,7 +301,7 @@ export class LibbiDevice extends MyEnergiDevice {
         mode = LibbiMode.Export;
         break;
       default:
-        throw new Error(`The mode ${modeText} can not be set through the myenergi API.`);
+        throw new Error(this.homey.__('errors.libbiModeUnsupported', { mode: modeText }));
     }
     try {
       const result = await this.myenergiClient?.setLibbiMode(this.deviceId, mode);
@@ -315,7 +314,7 @@ export class LibbiDevice extends MyEnergiDevice {
       this.log(`Libbi mode changed to ${modeText}`);
     } catch (error) {
       this.logError(`Setting the Libbi mode to ${modeText} failed:\n${error}`);
-      throw new Error(`Setting the Libbi mode failed.`, { cause: error });
+      throw new Error(this.homey.__('errors.libbiModeFailed'), { cause: error });
     }
   }
 
@@ -327,14 +326,14 @@ export class LibbiDevice extends MyEnergiDevice {
   public async setChargeFromGrid(enabled: boolean): Promise<void> {
     const accountClient = this.accountClient;
     if (!accountClient)
-      throw new Error(ACCOUNT_REQUIRED_MESSAGE);
+      throw new Error(this.homey.__('errors.libbiAccountRequired'));
     try {
       await accountClient.setLibbiChargeFromGrid(`${this.deviceId}`, enabled);
       this.setCapabilityValue('libbi_charge_from_grid', enabled).catch(this.logError);
       this.log(`Libbi charge from grid changed to ${enabled}`);
     } catch (error) {
       this.logError(`Setting Libbi charge from grid to ${enabled} failed:\n${error}`);
-      throw new Error(`Setting charge from grid failed.`, { cause: error });
+      throw new Error(this.homey.__('errors.libbiChargeFromGridFailed'), { cause: error });
     }
   }
 
@@ -352,14 +351,14 @@ export class LibbiDevice extends MyEnergiDevice {
   public async setChargeTarget(kwh: number): Promise<void> {
     const accountClient = this.accountClient;
     if (!accountClient)
-      throw new Error(ACCOUNT_REQUIRED_MESSAGE);
+      throw new Error(this.homey.__('errors.libbiAccountRequired'));
     try {
       await accountClient.setLibbiChargeTarget(`${this.deviceId}`, kwh * 1000);
       this.setCapabilityValue('libbi_charge_target', kwh).catch(this.logError);
       this.log(`Libbi charge target changed to ${kwh} kWh`);
     } catch (error) {
       this.logError(`Setting the Libbi charge target to ${kwh} kWh failed:\n${error}`);
-      throw new Error(`Setting the charge target failed.`, { cause: error });
+      throw new Error(this.homey.__('errors.libbiChargeTargetFailed'), { cause: error });
     }
   }
 
@@ -374,23 +373,31 @@ export class LibbiDevice extends MyEnergiDevice {
   public async setCheapTariffPeriods(periods: string, cheapPrice: number, normalPrice: number): Promise<void> {
     const accountClient = this.accountClient;
     if (!accountClient)
-      throw new Error(ACCOUNT_REQUIRED_MESSAGE);
-    const tariffs = getTariffBands(periods, cheapPrice, normalPrice);
+      throw new Error(this.homey.__('errors.libbiAccountRequired'));
+    let tariffs;
+    try {
+      tariffs = getTariffBands(periods, cheapPrice, normalPrice);
+    } catch (error) {
+      if (!(error instanceof TariffInputError))
+        throw error;
+      throw new Error(this.homey.__(error.key, error.tokens), { cause: error });
+    }
     try {
       // The client id ends with the hub serial number, see MyEnergiApp.
       const hubSerial = this.myenergiClientId.split('_').pop();
       const hub = (await accountClient.getHubs()).find(h => `${h.serialNo}` === hubSerial);
       if (!hub)
-        throw new Error('The hub of this Libbi was not found on your myenergi account.');
+        throw new Error(this.homey.__('errors.libbiHubNotOnAccount'));
       const current = await accountClient.getDualTariff(hub.hubId);
       if (!current.length)
-        throw new Error('Choose a dual rate tariff in the myenergi app first.');
+        throw new Error(this.homey.__('errors.libbiNoDualTariff'));
       await accountClient.saveDualTariff([{ energySetupId: current[0].energySetupId, days: [0, 1, 2, 3, 4, 5, 6], tariffs }]);
       this.log(`Tariff set: ${cheapPrice} in ${periods || 'no periods'}, otherwise ${normalPrice}`);
     } catch (error) {
       this.logError(`Setting the tariff failed:\n${error}`);
       const message = error instanceof Error ? error.message : '';
-      throw new Error(message ? `Setting the tariff failed. ${message}` : 'Setting the tariff failed.', { cause: error });
+      const failed = this.homey.__('errors.libbiTariffFailed');
+      throw new Error(message ? `${failed} ${message}` : failed, { cause: error });
     }
   }
 

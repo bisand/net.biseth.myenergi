@@ -3,7 +3,7 @@
  * Start real drivers and devices against the fake Homey and the fake myenergi
  * services.
  */
-import { Device, FlowManager, readProjectJson } from './homey';
+import { Device, FlowManager, readProjectJson, translate } from './homey';
 import { ErrorLog } from '../../services/errorLog';
 import { MyEnergiFake } from '../../services/MyEnergiFake';
 import { MyEnergiAccountFake } from '../../services/MyEnergiAccountFake';
@@ -111,7 +111,7 @@ export function createHomey({ account = false } = {}) {
         }),
     };
     return {
-        homey: { app, flow, dashboards, clock: { getTimezone: () => 'Europe/Stockholm' } },
+        homey: { app, flow, dashboards, clock: { getTimezone: () => 'Europe/Stockholm' }, __: translate },
         flow,
         widgetListeners,
         errorLog: app.errorLog,

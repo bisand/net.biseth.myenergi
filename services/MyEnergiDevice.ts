@@ -101,7 +101,7 @@ export abstract class MyEnergiDevice extends Device {
   protected async updateCapabilities(): Promise<void> {
     await syncCapabilities(this, this.driverCapabilities(), {
       ...this.capabilitySyncOptions(),
-      message: `${this.kind} is updating its capabilities and will be back shortly.`,
+      message: this.homey.__('errors.updatingCapabilities', { kind: this.kind }),
     }).catch(this.logError);
   }
 
@@ -110,7 +110,7 @@ export abstract class MyEnergiDevice extends Device {
    * since it breaks the flows that use them.
    */
   protected async reloadCapabilities(): Promise<void> {
-    await this.setUnavailable(`${this.kind} is currently doing some maintenance tasks and will be back shortly.`).catch(this.logError);
+    await this.setUnavailable(this.homey.__('errors.maintenance', { kind: this.kind })).catch(this.logError);
     this.log(`****** Initializing ${this.kind} sensor capabilities ******`);
     const values: { [name: string]: unknown } = {};
     // Remove all capabilities in case the order has changed

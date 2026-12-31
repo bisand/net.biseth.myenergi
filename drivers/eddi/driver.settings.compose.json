@@ -35,7 +35,7 @@
                 "label": {
                     "en": "Hub serial no",
                     "no": "Hub serienummer",
-                    "nl": "Serienummer naaf",
+                    "nl": "Serienummer hub",
                     "sv": "Hub serienummer",
                     "de": "Seriennummer des Hub"
                 },
@@ -146,7 +146,7 @@
                     "en": "kWh"
                 },
                 "hint": {
-                    "en": "If you want, you can add an offset to the total energi consumption. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                    "en": "If you want, you can add an offset to the total energy consumption. This setting will add the value to the current energy consumption and reset itself back to zero.",
                     "no": "Du kan legge til en justering av det totale energiforbruket. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
                     "nl": "U kunt een correctie toevoegen aan het totale energieverbruik. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
                     "sv": "Du kan lägga till en justering av den totala energiförbrukningen. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
@@ -168,7 +168,7 @@
                     "en": "kWh"
                 },
                 "hint": {
-                    "en": "If you want, you can add an offset to the energi consumption for CT1. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                    "en": "If you want, you can add an offset to the energy consumption for CT1. This setting will add the value to the current energy consumption and reset itself back to zero.",
                     "no": "Du kan legge til en justering av energiforbruket for CT1. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
                     "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT1. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
                     "sv": "Du kan lägga till en justering av energiförbrukningen för CT1. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
@@ -190,7 +190,7 @@
                     "en": "kWh"
                 },
                 "hint": {
-                    "en": "If you want, you can add an offset to the energi consumption for CT2. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                    "en": "If you want, you can add an offset to the energy consumption for CT2. This setting will add the value to the current energy consumption and reset itself back to zero.",
                     "no": "Du kan legge til en justering av energiforbruket for CT2. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
                     "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT2. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
                     "sv": "Du kan lägga till en justering av energiförbrukningen för CT2. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
@@ -212,7 +212,7 @@
                     "en": "kWh"
                 },
                 "hint": {
-                    "en": "If you want, you can add an offset to the energi consumption for CT3. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                    "en": "If you want, you can add an offset to the energy consumption for CT3. This setting will add the value to the current energy consumption and reset itself back to zero.",
                     "no": "Du kan legge til en justering av energiforbruket for CT3. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
                     "nl": "U kunt een correctie toevoegen aan het energieverbruik van CT3. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
                     "sv": "Du kan lägga till en justering av energiförbrukningen för CT3. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",
@@ -234,7 +234,7 @@
                     "en": "kWh"
                 },
                 "hint": {
-                    "en": "If you want, you can add an offset to the generated energi. This setting will add the value to the current energy consumtion and reset itself back to zero.",
+                    "en": "If you want, you can add an offset to the generated energy. This setting will add the value to the current energy consumption and reset itself back to zero.",
                     "no": "Du kan legge til en justering av den genererte energien. Verdien legges til den gjeldende energiverdien, og feltet settes tilbake til null.",
                     "nl": "U kunt een correctie toevoegen aan de opgewekte energie. De waarde wordt opgeteld bij het huidige energieverbruik en het veld wordt weer nul.",
                     "sv": "Du kan lägga till en justering av den genererade energin. Värdet läggs till det nuvarande energivärdet och fältet nollställs sedan.",

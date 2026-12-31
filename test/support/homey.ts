@@ -20,6 +20,14 @@ export function readProjectJson(...path: string[]): any {
     return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 }
 
+/** Like homey.__ in English, but a key which does not exist fails the test. */
+export function translate(key: string, tokens: { [name: string]: unknown } = {}): string {
+    const text = key.split('.').reduce((node, part) => node?.[part], readProjectJson('locales', 'en.json'));
+    if (typeof text !== 'string')
+        throw new Error(`Unknown translation key: ${key}`);
+    return text.replace(/__(\w+?)__/g, (match, name) => `${tokens[name] ?? match}`);
+}
+
 export type CardType = 'triggers' | 'conditions' | 'actions';
 
 /** The ids of the flow cards a driver declares. */

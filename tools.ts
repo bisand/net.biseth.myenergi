@@ -40,6 +40,13 @@ export function withRequestTimeouts<T extends object>(client: T): T {
     });
 }
 
+/** A tariff period the user wrote which cannot be read, with its text to translate. */
+export class TariffInputError extends Error {
+    constructor(message: string, public readonly key: string, public readonly tokens: { [name: string]: string }) {
+        super(message);
+    }
+}
+
 /**
  * Turn cheap periods like "23:45-05:00, 13:00-17:00" into tariff bands that
  * cover the whole day. Periods may cross midnight and overlap. No periods
@@ -53,7 +60,7 @@ export function getTariffBands(periods: string, cheapPrice: number, normalPrice:
         const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
         const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
         if (!match || Number(match[2]) > 59 || minutes > 1440)
-            throw new Error(`Invalid time "${time.trim()}". Use HH:MM, e.g. 23:45.`);
+            throw new TariffInputError(`Invalid time "${time.trim()}". Use HH:MM, e.g. 23:45.`, 'errors.invalidTime', { time: time.trim() });
         return minutes;
     };
 
@@ -61,7 +68,7 @@ export function getTariffBands(periods: string, cheapPrice: number, normalPrice:
     for (const period of periods.split(',').filter(p => p.trim())) {
         const [from, to, extra] = period.split('-');
         if (to === undefined || extra !== undefined)
-            throw new Error(`Invalid period "${period.trim()}". Use HH:MM-HH:MM, e.g. 23:45-05:00.`);
+            throw new TariffInputError(`Invalid period "${period.trim()}". Use HH:MM-HH:MM, e.g. 23:45-05:00.`, 'errors.invalidPeriod', { period: period.trim() });
         const start = toMinutes(from);
         // A period ending where it starts, like 00:00-24:00, is the whole day.
         const length = ((toMinutes(to) - start + 1440) % 1440) || 1440;
