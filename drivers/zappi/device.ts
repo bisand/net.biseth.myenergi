@@ -22,6 +22,23 @@ const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
 // A phase with less than this is not one the car charges on.
 const MIN_PHASE_POWER = 100;
 
+/** What the charge of the connected car has done so far. */
+interface ChargeSession {
+  chargingMs: number;
+  peakPower: number;
+  energy: number;
+  /** The energy at the last charging complete trigger. */
+  reportedEnergy: number;
+}
+
+const NEW_SESSION: ChargeSession = {
+  chargingMs: 0, peakPower: 0, energy: 0, reportedEnergy: 0,
+};
+// Less than this is standby, not a car that is charging.
+const MIN_CHARGING_POWER = 100;
+// A charge is only reported as complete when this much was added (kWh).
+const MIN_REPORTED_ENERGY = 0.1;
+
 export class ZappiDevice extends MyEnergiDevice {
 
   protected readonly deviceType = 'zappi';
@@ -89,6 +106,9 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastBoostState = value;
   }
   private _lastEvConnected = false;
+  private _session: ChargeSession = NEW_SESSION;
+  private _sessionReadAt = 0;
+  private _sessionCharging = false;
   // False until the hub has answered. Nothing is written before that.
   private _hasStatus = false;
   private _lastChargedTodayFetch: Date | null = null;
@@ -164,6 +184,7 @@ export class ZappiDevice extends MyEnergiDevice {
     this._settings = this.getSettings();
     this.identify();
     this._lastOnState = this.getStoreValue('lastOnState') ?? this._lastOnState;
+    this._session = this.getStoreValue('chargeSession') ?? NEW_SESSION;
 
     try {
       // Collect data.
@@ -295,22 +316,21 @@ export class ZappiDevice extends MyEnergiDevice {
     return '0000';
   }
 
-  /**
-   * How many phases the car draws on right now. The first three clamps are the
-   * charger's own, one for each phase. The phase setting only tells what is
-   * allowed, not what the car does.
-   */
-  private getActivePhaseCount(zappi: Zappi): number {
+  /** The power of each clamp that is part of the charging power. */
+  private getChargerClampPowers(zappi: Zappi): number[] {
     const manual = this._settings.powerCalculationMode === 'manual';
+    const automatic = this._settings.powerCalculationMode === 'automatic';
     const clamps = [
       { type: zappi.ectt1, power: zappi.ectp1, included: this._settings.includeCT1 },
       { type: zappi.ectt2, power: zappi.ectp2, included: this._settings.includeCT2 },
       { type: zappi.ectt3, power: zappi.ectp3, included: this._settings.includeCT3 },
+      { type: zappi.ectt4, power: zappi.ectp4, included: this._settings.includeCT4 },
+      { type: zappi.ectt5, power: zappi.ectp5, included: this._settings.includeCT5 },
+      { type: zappi.ectt6, power: zappi.ectp6, included: this._settings.includeCT6 },
     ];
-    const active = clamps.filter(clamp => clamp.type === 'Internal Load'
-      && (!manual || clamp.included)
-      && Math.abs(clamp.power ?? 0) >= MIN_PHASE_POWER);
-    return Math.max(1, active.length);
+    return clamps
+      .filter(clamp => (automatic && clamp.type === 'Internal Load') || (manual && clamp.included))
+      .map(clamp => clamp.power ?? 0);
   }
 
   /**
@@ -327,31 +347,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._deviceState = (zappi.sta !== undefined && zappi.sta !== null) ? zappi.sta as ZappiDeviceState : ZappiDeviceState.Unknown;
     if (Date.now() - this._phaseSettingCommandedAt >= COMMAND_SETTLE_MS)
       this._phaseSetting = this.getPhaseSettingText(zappi.phaseSetting) ?? this._phaseSetting;
-    this._chargingPower = 0;
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt1 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT1)) {
-      this._chargingPower += zappi.ectp1 ? zappi.ectp1 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt2 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT2)) {
-      this._chargingPower += zappi.ectp2 ? zappi.ectp2 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt3 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT3)) {
-      this._chargingPower += zappi.ectp3 ? zappi.ectp3 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt4 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT4)) {
-      this._chargingPower += zappi.ectp4 ? zappi.ectp4 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt5 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT5)) {
-      this._chargingPower += zappi.ectp5 ? zappi.ectp5 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt6 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT6)) {
-      this._chargingPower += zappi.ectp6 ? zappi.ectp6 : 0;
-    }
+    const clampPowers = this.getChargerClampPowers(zappi);
+    this._chargingPower = clampPowers.reduce((sum, power) => sum + power, 0);
 
     if (this._settings.showNegativeValues === false) {
       this._chargingPower = this._chargingPower > 0 ? this._chargingPower : 0;
@@ -376,9 +373,11 @@ export class ZappiDevice extends MyEnergiDevice {
     this._frequency = zappi.frq ? zappi.frq : 0;
     if (Date.now() - this._greenLevelCommandedAt >= COMMAND_SETTLE_MS)
       this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
-    // The current of one phase: P = U * I * phases.
+    // The current of one phase: P = U * I * phases. Each clamp that measures is
+    // one phase, whatever the car is allowed to use, and there are at most three.
+    const phases = Math.min(3, Math.max(1, clampPowers.filter(power => Math.abs(power) >= MIN_PHASE_POWER).length));
     this._chargingCurrent = (this._chargingVoltage > 0)
-      ? Math.round(this._chargingPower / (this._chargingVoltage * this.getActivePhaseCount(zappi)) * 100) / 100
+      ? Math.round(this._chargingPower / (this._chargingVoltage * phases) * 100) / 100
       : 0;
 
     // The same goes for the boost after a boost command.
@@ -428,13 +427,49 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastEvConnected = evConnected;
 
     const chargerStatusText = this.getChargerStatusText(this._chargerStatus, this._deviceState);
+    this.updateChargeSession(evConnected, chargerStatusText);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
+      // The Zappi can say complete with nothing new charged: for a full car that
+      // is plugged in, or again after a finished charge. It can keep the energy
+      // of the last charge too, so the car must also have been seen charging.
+      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._session.chargingMs > 0
+        && this._chargeAdded >= (this._session.reportedEnergy ?? 0) + MIN_REPORTED_ENERGY)
+        this.triggerChargingCompleteFlow();
     }
     this._lastChargerStatusText = chargerStatusText;
 
     this.detectChanges(chargerStatusText, initializing);
     this._hasStatus = true;
+  }
+
+  /**
+   * Follow the time spent charging and the highest power while the car is
+   * connected. Kept in the store, so that a restart of the app does not lose it.
+   */
+  private updateChargeSession(evConnected: boolean, statusText: ZappiStatusText): void {
+    const now = Date.now();
+    const gap = now - this._sessionReadAt;
+    // The status can stay at boosting for minutes after the car stopped drawing power.
+    const charging = (statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting)
+      && this._chargingPower >= MIN_CHARGING_POWER;
+    // Less energy than before means a new session, begun while the app was off.
+    const previous = evConnected && this._chargeAdded >= this._session.energy ? this._session : NEW_SESSION;
+    const session: ChargeSession = evConnected
+      ? {
+        chargingMs: previous.chargingMs + (this._sessionCharging && gap <= this.maxEnergyGapSeconds * 1000 ? gap : 0),
+        peakPower: charging ? Math.max(previous.peakPower, this._chargingPower) : previous.peakPower,
+        energy: this._chargeAdded,
+        reportedEnergy: previous.reportedEnergy ?? 0,
+      }
+      : NEW_SESSION;
+    this._sessionReadAt = now;
+    this._sessionCharging = evConnected && charging;
+
+    if (session.chargingMs === this._session.chargingMs && session.peakPower === this._session.peakPower && session.energy === this._session.energy)
+      return;
+    this._session = session;
+    this.setStoreValue('chargeSession', session).catch(this.logError);
   }
 
   /**
@@ -530,6 +565,22 @@ export class ZappiDevice extends MyEnergiDevice {
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargerStatusFlow(this, tokens, state);
     });
+  }
+
+  /** Trigger charging complete flows, with what the session has done. */
+  private triggerChargingCompleteFlow(): void {
+    const tokens = {
+      charged_energy: this._chargeAdded,
+      charging_time: Math.round(this._session.chargingMs / 60000),
+      peak_power: Math.round(this._session.peakPower),
+    };
+
+    this._session = { ...this._session, reportedEnergy: this._chargeAdded };
+    this.setStoreValue('chargeSession', this._session).catch(this.logError);
+
+    this.driver.ready().then(() => {
+      (this.driver as ZappiDriver).triggerChargingCompleteFlow(this, tokens, {});
+    }).catch(this.logError);
   }
 
   /**
