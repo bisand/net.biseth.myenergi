@@ -306,10 +306,11 @@ describe('Zappi trigger cards', () => {
     });
 
     it('triggers once when the charge is complete, with the charged energy', async () => {
-        await start({ status: status({ pst: 'C2', sta: 3 }) });
+        await start({ status: status({ pst: 'C2', sta: 3, ectp1: 7200 }) });
+        clock.advance(60);
         await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
         await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
-        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5, charging_time: 0, peak_power: 0 }]);
+        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5, charging_time: 1, peak_power: 7200 }]);
     });
 
     it('counts the time spent charging and the highest power of the session', async () => {
@@ -349,9 +350,11 @@ describe('Zappi trigger cards', () => {
     });
 
     it('triggers again in the same session only when more was charged', async () => {
-        await start({ status: status({ pst: 'C2', sta: 3 }) });
-        for (const [sta, che] of [[5, 1.5], [4, 1.5], [5, 1.5], [4, 2], [5, 2]])
-            await fake.publish('zappi', status({ pst: 'B2', sta, che }));
+        await start({ status: status({ pst: 'C2', sta: 3, ectp1: 7200 }) });
+        for (const [sta, che] of [[5, 1.5], [4, 1.5], [5, 1.5], [4, 2], [5, 2]]) {
+            clock.advance(60);
+            await fake.publish('zappi', status({ pst: 'B2', sta, che, ectp1: sta === 4 ? 7200 : 0 }));
+        }
         assert.deepEqual(triggered('charging_complete').map(c => c.tokens.charged_energy), [1.5, 2]);
     });
 
@@ -362,6 +365,14 @@ describe('Zappi trigger cards', () => {
         });
         await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 5 }));
         assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 5, charging_time: 10, peak_power: 7200 });
+    });
+
+    it('does not report the energy the Zappi kept from the last charge', async () => {
+        await start({ status: status({ pst: 'A', che: 28.08 }) });
+        await fake.publish('zappi', status({ pst: 'B1', sta: 1, che: 28.08 }));
+        clock.advance(60);
+        await fake.publish('zappi', status({ pst: 'B2', sta: 5, che: 28.08 }));
+        assert.equal(triggered('charging_complete').length, 0);
     });
 
     it('does not call a charge complete when nothing was charged', async () => {

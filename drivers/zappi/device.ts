@@ -430,8 +430,10 @@ export class ZappiDevice extends MyEnergiDevice {
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
       // The Zappi can say complete with nothing new charged: for a full car that
-      // is plugged in, or again after a finished charge.
-      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._chargeAdded >= (this._session.reportedEnergy ?? 0) + MIN_REPORTED_ENERGY)
+      // is plugged in, or again after a finished charge. It can keep the energy
+      // of the last charge too, so the car must also have been seen charging.
+      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._session.chargingMs > 0
+        && this._chargeAdded >= (this._session.reportedEnergy ?? 0) + MIN_REPORTED_ENERGY)
         this.triggerChargingCompleteFlow();
     }
     this._lastChargerStatusText = chargerStatusText;
