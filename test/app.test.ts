@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
-import { translate } from './support/homey';
+import { readProjectJson, translate } from './support/homey';
 import { ErrorLog } from '../services/errorLog';
 import { anonymizeStatus } from '../services/diagnostics';
 import { flush, useFakeClock } from './support/harness';
@@ -30,6 +30,7 @@ let restarts: (() => void)[];
 let settings: { [key: string]: any };
 let listeners: { [event: string]: (key: string) => void };
 let devices: { store: string; available: boolean }[];
+let triggered: { id: string; tokens: object }[];
 
 beforeEach(() => {
     clock = useFakeClock();
@@ -50,6 +51,7 @@ beforeEach(() => {
     settings = { myenergiHubs: [HUB] };
     listeners = {};
     devices = [];
+    triggered = [];
 });
 
 afterEach(() => {
@@ -68,6 +70,14 @@ async function startApp() {
     const app = new App() as any;
     app.homey = {
         __: translate,
+        flow: {
+            getTriggerCard: (id: string) => {
+                // Like Homey, refuse a card that the app does not declare.
+                if (!readProjectJson('.homeycompose', 'flow', 'triggers', `${id}.json`))
+                    throw new Error(`Invalid flow card id: ${id}`);
+                return { trigger: async (tokens: object) => { triggered.push({ id, tokens }); } };
+            },
+        },
         settings: {
             get: (key: string) => settings[key] ?? null,
             set: (key: string, value: unknown) => { settings[key] = value; },
@@ -158,6 +168,32 @@ describe('polling', () => {
         answer = async () => DATA;
         await poll();
         assert.equal(devices[0].available, true);
+    });
+
+    it('triggers once when the contact is lost, and once when it is back', async () => {
+        devices = [{ store: CLIENT, available: true }];
+        await startApp();
+        answer = async () => [];
+        for (let i = 0; i < 5; i++) {
+            clock.advance(60);
+            await poll();
+        }
+        assert.deepEqual(triggered, [{ id: 'myenergi_connection_lost', tokens: { hub: 'Home' } }]);
+        answer = async () => DATA;
+        clock.advance(60);
+        await poll();
+        await poll();
+        assert.deepEqual(triggered.slice(1), [{ id: 'myenergi_connection_restored', tokens: { hub: 'Home', minutes: 6 } }]);
+    });
+
+    it('does not trigger for a short loss of contact', async () => {
+        await startApp();
+        answer = async () => [];
+        await poll();
+        await poll();
+        answer = async () => DATA;
+        await poll();
+        assert.deepEqual(triggered, []);
     });
 
     it('counts a request without an answer as failed', async () => {

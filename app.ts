@@ -43,6 +43,8 @@ export class MyEnergiApp extends Homey.App {
   private _failedPolls: { [clientId: string]: number } = {};
   // Hubs that have devices but are no longer in the settings.
   private _removedHubs = new Set<string>();
+  // The hubs that have lost contact, with when they last answered.
+  private _lostHubs: { [clientId: string]: number } = {};
   // When each client last got data.
   private _lastAnswers: { [clientId: string]: number } = {};
   // The latest errors, for the diagnostics report. Never stored.
@@ -139,6 +141,7 @@ export class MyEnergiApp extends Homey.App {
       return;
     }
     this._removedHubs.add(clientId);
+    delete this._lostHubs[`${clientId}`];
     await device.setUnavailable(this.homey.__('errors.hubNotInSettings'))
       .catch(this.logError);
   }
@@ -224,9 +227,19 @@ export class MyEnergiApp extends Homey.App {
     this._failedPolls[clientId] = failures;
     if (ok ? previous < MAX_FAILED_POLLS : failures !== MAX_FAILED_POLLS)
       return;
+    const hub = clientId.slice(0, clientId.lastIndexOf('_'));
     if (ok) {
       this.log(`myenergi data for ${clientId} is back.`);
+      // A hub that was only removed and added again never lost contact.
+      const since = this._lostHubs[clientId];
+      if (since !== undefined) {
+        delete this._lostHubs[clientId];
+        this.triggerHubFlow('myenergi_connection_restored', { hub, minutes: Math.round((Date.now() - since) / 60000) });
+      }
     } else {
+      // No answer yet since the app started: count from now.
+      this._lostHubs[clientId] = this._lastAnswers[clientId] ?? Date.now();
+      this.triggerHubFlow('myenergi_connection_lost', { hub });
       const message = (hub: string) => `No data from myenergi for ${hub} in ${failures} tries. Check the hub serial number and API key.`;
       this.error(message(clientId));
       // The report gets the number of the hub, since its name would stay in
@@ -242,6 +255,15 @@ export class MyEnergiApp extends Homey.App {
           : device.setUnavailable(this.homey.__('errors.noHubData'))
         ).catch(this.logError);
       }
+    }
+  }
+
+  /** Start the flows of a trigger that belongs to the app, not to a device. */
+  private triggerHubFlow(id: string, tokens: { [name: string]: string | number }) {
+    try {
+      this.homey.flow.getTriggerCard(id).trigger(tokens).catch(this.logError);
+    } catch (error) {
+      this.logError(error);
     }
   }
 

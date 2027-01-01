@@ -1,0 +1,30 @@
+{
+  "title": {
+    "en": "Contact with myenergi was lost",
+    "no": "Kontakten med myenergi ble brutt",
+    "nl": "Contact met myenergi is verbroken",
+    "sv": "Kontakten med myenergi försvann",
+    "de": "Kontakt zu myenergi verloren"
+  },
+  "hint": {
+    "en": "When a hub has not given any data in three tries",
+    "no": "Når en hub ikke har gitt data på tre forsøk",
+    "nl": "Wanneer een hub na drie pogingen geen gegevens heeft gegeven",
+    "sv": "När en hubb inte har gett någon data på tre försök",
+    "de": "Wenn ein Hub nach drei Versuchen keine Daten geliefert hat"
+  },
+  "tokens": [
+    {
+      "name": "hub",
+      "type": "string",
+      "title": {
+        "en": "Hub",
+        "no": "Hub",
+        "nl": "Hub",
+        "sv": "Hubb",
+        "de": "Hub"
+      },
+      "example": "Home"
+    }
+  ]
+}
