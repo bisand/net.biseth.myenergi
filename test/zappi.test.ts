@@ -305,6 +305,90 @@ describe('Zappi trigger cards', () => {
         ]);
     });
 
+    it('triggers once when the charge is complete, with the charged energy', async () => {
+        await start({ status: status({ pst: 'C2', sta: 3, ectp1: 7200 }) });
+        clock.advance(60);
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 12.5 }));
+        assert.deepEqual(triggered('charging_complete').map(t => t.tokens), [{ charged_energy: 12.5, charging_time: 1, peak_power: 7200 }]);
+    });
+
+    it('counts the time spent charging and the highest power of the session', async () => {
+        const charging = (power: number, che: number) => status({ pst: 'C2', sta: 3, ectp1: power, che });
+        const { device } = await start();
+        const read = async (data: object) => {
+            clock.advance(60);
+            await fake.publish('zappi', data);
+        };
+        await read(charging(3600, 1));
+        await read(charging(7200, 2));
+        // A pause is not time spent charging.
+        await read(status({ pst: 'C2', sta: 1, che: 3 }));
+        await read(status({ pst: 'C2', sta: 1, che: 3 }));
+        await read(charging(1400, 3));
+        await read(status({ pst: 'C2', sta: 5, che: 4 }));
+        assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 4, charging_time: 3, peak_power: 7200 });
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 180000, peakPower: 7200, energy: 4, reportedEnergy: 4 });
+
+        await read(status({ pst: 'A' }));
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 0, peakPower: 0, energy: 0, reportedEnergy: 0 });
+    });
+
+    it('does not count the time when the car draws no power', async () => {
+        await start();
+        for (const data of [
+            status({ pst: 'C2', sta: 4, ectp1: 7200, che: 1 }),
+            status({ pst: 'C2', sta: 4, ectp1: 7200, che: 1.5 }),
+            status({ pst: 'B2', sta: 4, che: 1.5 }),
+            status({ pst: 'B2', sta: 4, che: 1.5 }),
+            status({ pst: 'B2', sta: 5, che: 1.5 }),
+        ]) {
+            clock.advance(60);
+            await fake.publish('zappi', data);
+        }
+        assert.equal(triggered('charging_complete')[0].tokens.charging_time, 2);
+    });
+
+    it('triggers again in the same session only when more was charged', async () => {
+        await start({ status: status({ pst: 'C2', sta: 3, ectp1: 7200 }) });
+        for (const [sta, che] of [[5, 1.5], [4, 1.5], [5, 1.5], [4, 2], [5, 2]]) {
+            clock.advance(60);
+            await fake.publish('zappi', status({ pst: 'B2', sta, che, ectp1: sta === 4 ? 7200 : 0 }));
+        }
+        assert.deepEqual(triggered('charging_complete').map(c => c.tokens.charged_energy), [1.5, 2]);
+    });
+
+    it('keeps the session over a restart of the app', async () => {
+        await start({
+            status: status({ pst: 'C2', sta: 3, che: 5 }),
+            beforeInit: (device) => { device.store.chargeSession = { chargingMs: 600000, peakPower: 7200, energy: 5 }; },
+        });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5, che: 5 }));
+        assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 5, charging_time: 10, peak_power: 7200 });
+    });
+
+    it('does not report the energy the Zappi kept from the last charge', async () => {
+        await start({ status: status({ pst: 'A', che: 28.08 }) });
+        await fake.publish('zappi', status({ pst: 'B1', sta: 1, che: 28.08 }));
+        clock.advance(60);
+        await fake.publish('zappi', status({ pst: 'B2', sta: 5, che: 28.08 }));
+        assert.equal(triggered('charging_complete').length, 0);
+    });
+
+    it('does not call a charge complete when nothing was charged', async () => {
+        await start({ status: status({ pst: 'A' }) });
+        await fake.publish('zappi', status({ pst: 'B1', sta: 1, che: 0 }));
+        await fake.publish('zappi', status({ pst: 'B2', sta: 5, che: 0 }));
+        assert.equal(triggered('charging_complete').length, 0);
+    });
+
+    it('does not call a charge complete when it already was, or when the car is unplugged', async () => {
+        await start({ status: status({ pst: 'C2', sta: 5 }) });
+        await fake.publish('zappi', status({ pst: 'C2', sta: 5 }));
+        await fake.publish('zappi', status({ pst: 'A', sta: 5 }));
+        assert.equal(triggered('charging_complete').length, 0);
+    });
+
     it('triggers when the car is disconnected and connected', async () => {
         await start();
         await fake.publish('zappi', status({ pst: 'A' }));

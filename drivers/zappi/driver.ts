@@ -12,6 +12,7 @@ export class ZappiDriver extends MyEnergiDriver {
   protected readonly deviceType = 'zappi';
   private _chargingStarted!: FlowCardTriggerDevice;
   private _chargingStopped!: FlowCardTriggerDevice;
+  private _chargingComplete!: FlowCardTriggerDevice;
   private _chargeModeChanged!: FlowCardTriggerDevice;
   private _chargerStatusChanged!: FlowCardTriggerDevice;
   private _boostModeChanged!: FlowCardTriggerDevice;
@@ -66,6 +67,7 @@ export class ZappiDriver extends MyEnergiDriver {
   protected registerFlowCards(): void {
     this._chargingStarted = this.homey.flow.getDeviceTriggerCard('charging_started');
     this._chargingStopped = this.homey.flow.getDeviceTriggerCard('charging_stopped');
+    this._chargingComplete = this.homey.flow.getDeviceTriggerCard('charging_complete');
     this._chargeModeChanged = this.homey.flow.getDeviceTriggerCard('charge_mode_changed');
     this._chargerStatusChanged = this.homey.flow.getDeviceTriggerCard('charger_status_changed');
     this._boostModeChanged = this.homey.flow.getDeviceTriggerCard('boost_mode_changed');
@@ -283,6 +285,13 @@ export class ZappiDriver extends MyEnergiDriver {
     this._chargingStopped
       .trigger(device, tokens, state)
       .then((x: unknown) => this.log(`triggerChargingStoppedFlow: ${x}`))
+      .catch(this.logError);
+  }
+
+  public triggerChargingCompleteFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {
+    this._chargingComplete
+      .trigger(device, tokens, state)
+      .then((x: unknown) => this.log(`triggerChargingCompleteFlow: ${x}`))
       .catch(this.logError);
   }
 
