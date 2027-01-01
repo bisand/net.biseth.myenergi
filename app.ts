@@ -97,6 +97,9 @@ export class MyEnergiApp extends Homey.App {
       });
     }
 
+    // Before the first poll, so that it sees what was known about a renamed hub.
+    this.moveStateOfRenamedHubs();
+
     this._schedulers.forEach(scheduler => scheduler.stop());
     this._schedulers = Object.keys(this.clients).map(clientId => {
       const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
@@ -113,6 +116,29 @@ export class MyEnergiApp extends Homey.App {
     this.checkRemovedHubs().catch(this.logError);
 
     this.log(`Client init complete.`);
+  }
+
+  /** The client id of the hub in the settings that has the serial number of another id. */
+  private findRenamedHub(clientId: string): string | undefined {
+    const serial = (id: string) => id.slice(id.lastIndexOf('_') + 1);
+    return Object.keys(this.clients).find(id => serial(id) === serial(clientId));
+  }
+
+  /**
+   * A renamed hub is the same hub, so it keeps its failed polls and its lost
+   * contact. Without this, the flows for restored contact never start.
+   */
+  private moveStateOfRenamedHubs() {
+    const states: { [clientId: string]: number }[] = [this._failedPolls, this._lostHubs, this._lastAnswers];
+    for (const state of states) {
+      for (const clientId of Object.keys(state)) {
+        const renamed = this.clients[clientId] ? undefined : this.findRenamedHub(clientId);
+        if (!renamed)
+          continue;
+        state[renamed] = state[clientId];
+        delete state[clientId];
+      }
+    }
   }
 
   private async checkRemovedHubs() {
@@ -132,12 +158,13 @@ export class MyEnergiApp extends Homey.App {
     const clientId = device.getStoreValue('myenergiClientId');
     if (this.clients[clientId])
       return;
-    const serial = (id: string) => id.slice(id.lastIndexOf('_') + 1);
-    const renamed = Object.keys(this.clients).find(id => serial(id) === serial(`${clientId}`));
+    const renamed = this.findRenamedHub(`${clientId}`);
     if (renamed) {
       await device.setStoreValue('myenergiClientId', renamed);
       (device as unknown as { myenergiClientId: string }).myenergiClientId = renamed;
-      await device.setAvailable().catch(this.logError);
+      // A hub without contact stays unavailable until it answers.
+      if (this._lostHubs[renamed] === undefined)
+        await device.setAvailable().catch(this.logError);
       return;
     }
     this._removedHubs.add(clientId);
