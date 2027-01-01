@@ -1,0 +1,42 @@
+{
+  "title": {
+    "en": "Contact with myenergi is back",
+    "no": "Kontakten med myenergi er tilbake",
+    "nl": "Contact met myenergi is hersteld",
+    "sv": "Kontakten med myenergi är tillbaka",
+    "de": "Kontakt zu myenergi wiederhergestellt"
+  },
+  "hint": {
+    "en": "When a hub gives data again after the contact was lost",
+    "no": "Når en hub gir data igjen etter at kontakten ble brutt",
+    "nl": "Wanneer een hub weer gegevens geeft nadat het contact was verbroken",
+    "sv": "När en hubb ger data igen efter att kontakten försvunnit",
+    "de": "Wenn ein Hub nach einem Kontaktverlust wieder Daten liefert"
+  },
+  "tokens": [
+    {
+      "name": "hub",
+      "type": "string",
+      "title": {
+        "en": "Hub",
+        "no": "Hub",
+        "nl": "Hub",
+        "sv": "Hubb",
+        "de": "Hub"
+      },
+      "example": "Home"
+    },
+    {
+      "name": "minutes",
+      "type": "number",
+      "title": {
+        "en": "Time without contact (minutes)",
+        "no": "Tid uten kontakt (minutter)",
+        "nl": "Tijd zonder contact (minuten)",
+        "sv": "Tid utan kontakt (minuter)",
+        "de": "Zeit ohne Kontakt (Minuten)"
+      },
+      "example": 12
+    }
+  ]
+}
