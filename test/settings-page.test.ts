@@ -71,6 +71,16 @@ describe('settings page', () => {
         assert.deepEqual(page.alerts, []);
     });
 
+    it('saves a shorter interval for charging only when one is given', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] });
+        page.type('fastPollInterval', '2');
+        await page.click('#saveHubs');
+        assert.deepEqual(page.stored.myenergiHubs, [{ ...HUB, fastPollInterval: 5 }]);
+        page.type('fastPollInterval', '');
+        await page.click('#saveHubs');
+        assert.deepEqual(page.stored.myenergiHubs, [HUB]);
+    });
+
     it('saves nothing when a hub is wrong', async () => {
         const page = await openPage();
         await page.click('#addHub');

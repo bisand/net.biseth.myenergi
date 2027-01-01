@@ -449,6 +449,14 @@
                             </p>
                         </div>
                         <div class="field">
+                            <label>Update interval while charging or heating (seconds, optional)</label>
+                            <input data-field="fastPollInterval" type="number" min="5" max="86400" value="" />
+                            <p class="hint">
+                                Used instead while a Zappi charges or an Eddi heats, so that values and flows react
+                                sooner. It must be shorter than the interval above. Leave empty to turn it off.
+                            </p>
+                        </div>
+                        <div class="field">
                             <label>Different myenergi account: email (optional)</label>
                             <input data-field="accountEmail" type="text" inputmode="email" value="" autocomplete="off" />
                         </div>
@@ -583,6 +591,8 @@
                 hub.accountPassword = hub.accountPassword || '';
                 const pollInterval = Number(hub.pollInterval);
                 hub.pollInterval = !pollInterval ? DEFAULT_POLL_INTERVAL : Math.max(5, Math.round(pollInterval));
+                const fastPollInterval = Number(hub.fastPollInterval);
+                hub.fastPollInterval = fastPollInterval > 0 ? Math.max(5, Math.round(fastPollInterval)) : '';
 
                 if (!hub.hubname)
                     return 'Give the hub a name.';
@@ -792,6 +802,7 @@
                     username: hub.username,
                     password: hub.password,
                     pollInterval: hub.pollInterval,
+                    ...(hub.fastPollInterval ? { fastPollInterval: hub.fastPollInterval } : {}),
                     accountEmail: hub.accountEmail,
                     accountPassword: hub.accountPassword,
                 }));
@@ -851,6 +862,7 @@
                         username: hub.username,
                         password: hub.password,
                         pollInterval: hub.pollInterval ? hub.pollInterval : DEFAULT_POLL_INTERVAL,
+                        fastPollInterval: hub.fastPollInterval || '',
                         accountEmail: hub.accountEmail || '',
                         accountPassword: hub.accountPassword || '',
                         savedName: hub.hubname,

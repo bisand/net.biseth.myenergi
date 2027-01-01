@@ -357,3 +357,15 @@ export function isDataStale(dat?: string, tim?: string, maxAgeMinutes = 15): boo
         return false;
     }
 }
+
+/**
+ * True when the status of a hub shows a Zappi that charges a car or an Eddi that
+ * heats. The state numbers 3 (diverting) and 4 (boosting) are the same for both.
+ */
+export function isChargingOrHeating(data: unknown): boolean {
+    if (!Array.isArray(data))
+        return false;
+    const active = (device: { sta?: number }) => device.sta === 3 || device.sta === 4;
+    return data.some((entry: { zappi?: { sta?: number; pst?: string }[]; eddi?: { sta?: number }[] }) =>
+        !!entry?.zappi?.some(zappi => zappi.pst !== 'A' && active(zappi)) || !!entry?.eddi?.some(active));
+}
