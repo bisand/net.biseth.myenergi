@@ -12,7 +12,7 @@ import { MyEnergiFake } from './services/MyEnergiFake';
 import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
 import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
-import { HUB_TIMEOUT_MS, resolveHubAccount, withTimeout } from './tools';
+import { HUB_TIMEOUT_MS, resolveHubAccount, withTimeout, isChargingOrHeating } from './tools';
 
 // Failed polls in a row before the devices of a hub are marked unavailable.
 const MAX_FAILED_POLLS = 3;
@@ -35,7 +35,9 @@ export class MyEnergiApp extends Homey.App {
   // myenergi account API clients, only for hubs with an account email and password.
   public accountClients: { [name: string]: MyEnergiAccount } = {};
   // One per hub, since each hub has its own poll interval.
-  private _schedulers: SchedulerService[] = [];
+  private _schedulers: { [clientId: string]: SchedulerService } = {};
+  // Only for hubs that have a shorter interval for charging and heating.
+  private _fastPollIntervals: { [clientId: string]: number } = {};
   private _statusRequests = new WeakMap<MyEnergi, { at: number; request: Promise<unknown[]> }>();
   private _restartTimer?: NodeJS.Timeout;
   public fakeClientId = '';
@@ -71,6 +73,7 @@ export class MyEnergiApp extends Homey.App {
     const signedInAccount = this.homey.settings.get('myenergiAccount');
     const accountClientsByAccount: { [key: string]: MyEnergiAccount } = {};
     this._pollIntervals = {};
+    this._fastPollIntervals = {};
     if (hubs) {
       this.clients = {};
       if (process.env.DEBUG === '1') {
@@ -93,6 +96,8 @@ export class MyEnergiApp extends Homey.App {
           this.accountClients[`${hub.hubname}_${hub.username}`] = accountClientsByAccount[accountKey];
         }
         this._pollIntervals[`${hub.hubname}_${hub.username}`] = (Number(hub.pollInterval) || DEFAULT_POLL_SECONDS) * 1000;
+        if (Number(hub.fastPollInterval) > 0)
+          this._fastPollIntervals[`${hub.hubname}_${hub.username}`] = Number(hub.fastPollInterval) * 1000;
         this.log(`Added hub ${hub.hubname} with url ${this._apiBaseUrl}`);
       });
     }
@@ -100,8 +105,9 @@ export class MyEnergiApp extends Homey.App {
     // Before the first poll, so that it sees what was known about a renamed hub.
     this.moveStateOfRenamedHubs();
 
-    this._schedulers.forEach(scheduler => scheduler.stop());
-    this._schedulers = Object.keys(this.clients).map(clientId => {
+    Object.values(this._schedulers).forEach(scheduler => scheduler.stop());
+    this._schedulers = {};
+    Object.keys(this.clients).forEach(clientId => {
       const interval = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
       const poll = () => {
         this.pollHub(clientId).catch(this.logError);
@@ -110,7 +116,7 @@ export class MyEnergiApp extends Homey.App {
       poll();
       const scheduler = new SchedulerService(poll, interval);
       scheduler.start();
-      return scheduler;
+      this._schedulers[clientId] = scheduler;
     });
 
     this.checkRemovedHubs().catch(this.logError);
@@ -226,6 +232,8 @@ export class MyEnergiApp extends Homey.App {
       const ok = !!data && !(Array.isArray(data) && data.length === 0);
       if (ok)
         this._lastAnswers[clientId] = Date.now();
+      // A hub that does not answer is asked at the normal interval again.
+      this.adjustPollInterval(clientId, ok && isChargingOrHeating(data));
       await this.updateHubAvailability(clientId, ok);
       if (data)
         this._dataUpdateCallbacks.forEach(callback => {
@@ -238,6 +246,13 @@ export class MyEnergiApp extends Homey.App {
     } finally {
       this._pollingClients.delete(client);
     }
+  }
+
+  /** Ask a hub more often while something is charging or heating, if it is set to. */
+  private adjustPollInterval(clientId: string, active: boolean) {
+    const normal = this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000;
+    const fast = this._fastPollIntervals[clientId];
+    this._schedulers[clientId]?.setInterval(active && fast && fast < normal ? fast : normal);
   }
 
   /**
@@ -427,6 +442,7 @@ export class MyEnergiApp extends Homey.App {
       hubs: hubs.map(({ clientId, status }, index) => ({
         hub: index + 1,
         pollSeconds: (this._pollIntervals[clientId] || DEFAULT_POLL_SECONDS * 1000) / 1000,
+        fastPollSeconds: this._fastPollIntervals[clientId] ? this._fastPollIntervals[clientId] / 1000 : null,
         failedPolls: this._failedPolls[clientId] || 0,
         lastAnswer: lastAnswers[clientId] ? new Date(lastAnswers[clientId]).toISOString() : null,
         accountSignIn: !!this.accountClients[clientId],

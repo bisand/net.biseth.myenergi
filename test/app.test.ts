@@ -121,6 +121,33 @@ describe('polling', () => {
         assert.deepEqual(received, [DATA, DATA]);
     });
 
+    it('asks more often while a car charges or an Eddi heats, when the hub is set to', async () => {
+        settings.myenergiHubs = [{ ...HUB, pollInterval: 60, fastPollInterval: 20 }];
+        const app = await startApp();
+        const current = () => [...intervals.values()].map(i => i.ms);
+        const next = async (data: unknown[]) => {
+            answer = async () => data;
+            await poll();
+            return current();
+        };
+        assert.deepEqual(await next([{ zappi: [{ pst: 'C2', sta: 3 }] }]), [20000]);
+        assert.deepEqual(await next([{ zappi: [{ pst: 'C2', sta: 5 }] }]), [60000]);
+        assert.deepEqual(await next([{ eddi: [{ sta: 4 }] }]), [20000]);
+        // No answer: back to the normal interval.
+        assert.deepEqual(await next([]), [60000]);
+        // No car.
+        assert.deepEqual(await next([{ zappi: [{ pst: 'A', sta: 3 }] }]), [60000]);
+        // The energy gap follows the normal interval.
+        assert.equal(app.getMaxEnergyGapSeconds(CLIENT), 210);
+    });
+
+    it('keeps one interval for a hub without a shorter one', async () => {
+        await startApp();
+        answer = async () => [{ zappi: [{ pst: 'C2', sta: 3 }] }];
+        await poll();
+        assert.deepEqual([...intervals.values()].map(i => i.ms), [60000]);
+    });
+
     it('allows a longer energy gap only for the hub that polls slowly', async () => {
         settings.myenergiHubs = [HUB, { hubname: 'Cabin', username: '2', password: 'x', pollInterval: 120 }];
         const app = await startApp();

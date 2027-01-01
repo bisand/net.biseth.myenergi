@@ -23,6 +23,14 @@ export class SchedulerService extends EventEmitter {
         }
     }
 
+    /** Run at another interval. The same interval leaves the running timer alone. */
+    public setInterval(ms: number) {
+        if (ms === this._interval)
+            return;
+        this.stop();
+        this.start(ms);
+    }
+
     public stop() {
         if (this._handle) {
             clearInterval(this._handle);
