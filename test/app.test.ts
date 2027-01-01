@@ -272,6 +272,27 @@ describe('renamed hubs', () => {
         // The first serial number is in the settings, the second is not.
         assert.deepEqual(devices.map(d => d.available), [true, false]);
     });
+
+    it('tells that the contact is back for a hub renamed during an outage', async () => {
+        devices = [{ store: CLIENT, available: true }];
+        await startApp();
+        answer = async () => [];
+        for (let i = 0; i < 3; i++) {
+            clock.advance(60);
+            await poll();
+        }
+        settings.myenergiHubs = [{ ...HUB, hubname: 'House' }];
+        listeners.set('myenergiHubs');
+        restarts.forEach(restart => restart());
+        await flush();
+        assert.deepEqual(devices, [{ store: 'House_12345678', available: false }]);
+        answer = async () => DATA;
+        clock.advance(60);
+        await poll();
+        assert.equal(devices[0].available, true);
+        assert.deepEqual(triggered.map(t => t.id), ['myenergi_connection_lost', 'myenergi_connection_restored']);
+        assert.deepEqual(triggered[1].tokens, { hub: 'House', minutes: 4 });
+    });
 });
 
 describe('diagnostics report', () => {
