@@ -25,9 +25,17 @@ interface ChargeSession {
   chargingMs: number;
   peakPower: number;
   energy: number;
+  /** The energy at the last charging complete trigger. */
+  reportedEnergy: number;
 }
 
-const NEW_SESSION: ChargeSession = { chargingMs: 0, peakPower: 0, energy: 0 };
+const NEW_SESSION: ChargeSession = {
+  chargingMs: 0, peakPower: 0, energy: 0, reportedEnergy: 0,
+};
+// Less than this is standby, not a car that is charging.
+const MIN_CHARGING_POWER = 100;
+// A charge is only reported as complete when this much was added (kWh).
+const MIN_REPORTED_ENERGY = 0.1;
 
 export class ZappiDevice extends MyEnergiDevice {
 
@@ -421,8 +429,9 @@ export class ZappiDevice extends MyEnergiDevice {
     this.updateChargeSession(evConnected, chargerStatusText);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
-      // A full car that is plugged in is complete at once, with nothing charged.
-      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._chargeAdded > 0)
+      // The Zappi can say complete with nothing new charged: for a full car that
+      // is plugged in, or again after a finished charge.
+      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._chargeAdded >= (this._session.reportedEnergy ?? 0) + MIN_REPORTED_ENERGY)
         this.triggerChargingCompleteFlow();
     }
     this._lastChargerStatusText = chargerStatusText;
@@ -438,7 +447,9 @@ export class ZappiDevice extends MyEnergiDevice {
   private updateChargeSession(evConnected: boolean, statusText: ZappiStatusText): void {
     const now = Date.now();
     const gap = now - this._sessionReadAt;
-    const charging = statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting;
+    // The status can stay at boosting for minutes after the car stopped drawing power.
+    const charging = (statusText === ZappiStatusText.Charging || statusText === ZappiStatusText.Boosting)
+      && this._chargingPower >= MIN_CHARGING_POWER;
     // Less energy than before means a new session, begun while the app was off.
     const previous = evConnected && this._chargeAdded >= this._session.energy ? this._session : NEW_SESSION;
     const session: ChargeSession = evConnected
@@ -446,6 +457,7 @@ export class ZappiDevice extends MyEnergiDevice {
         chargingMs: previous.chargingMs + (this._sessionCharging && gap <= this.maxEnergyGapSeconds * 1000 ? gap : 0),
         peakPower: charging ? Math.max(previous.peakPower, this._chargingPower) : previous.peakPower,
         energy: this._chargeAdded,
+        reportedEnergy: previous.reportedEnergy ?? 0,
       }
       : NEW_SESSION;
     this._sessionReadAt = now;
@@ -559,6 +571,9 @@ export class ZappiDevice extends MyEnergiDevice {
       charging_time: Math.round(this._session.chargingMs / 60000),
       peak_power: Math.round(this._session.peakPower),
     };
+
+    this._session = { ...this._session, reportedEnergy: this._chargeAdded };
+    this.setStoreValue('chargeSession', this._session).catch(this.logError);
 
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargingCompleteFlow(this, tokens, {});

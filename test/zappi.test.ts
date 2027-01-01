@@ -327,10 +327,32 @@ describe('Zappi trigger cards', () => {
         await read(charging(1400, 3));
         await read(status({ pst: 'C2', sta: 5, che: 4 }));
         assert.deepEqual(triggered('charging_complete')[0].tokens, { charged_energy: 4, charging_time: 3, peak_power: 7200 });
-        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 180000, peakPower: 7200, energy: 4 });
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 180000, peakPower: 7200, energy: 4, reportedEnergy: 4 });
 
         await read(status({ pst: 'A' }));
-        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 0, peakPower: 0, energy: 0 });
+        assert.deepEqual(device.getStoreValue('chargeSession'), { chargingMs: 0, peakPower: 0, energy: 0, reportedEnergy: 0 });
+    });
+
+    it('does not count the time when the car draws no power', async () => {
+        await start();
+        for (const data of [
+            status({ pst: 'C2', sta: 4, ectp1: 7200, che: 1 }),
+            status({ pst: 'C2', sta: 4, ectp1: 7200, che: 1.5 }),
+            status({ pst: 'B2', sta: 4, che: 1.5 }),
+            status({ pst: 'B2', sta: 4, che: 1.5 }),
+            status({ pst: 'B2', sta: 5, che: 1.5 }),
+        ]) {
+            clock.advance(60);
+            await fake.publish('zappi', data);
+        }
+        assert.equal(triggered('charging_complete')[0].tokens.charging_time, 2);
+    });
+
+    it('triggers again in the same session only when more was charged', async () => {
+        await start({ status: status({ pst: 'C2', sta: 3 }) });
+        for (const [sta, che] of [[5, 1.5], [4, 1.5], [5, 1.5], [4, 2], [5, 2]])
+            await fake.publish('zappi', status({ pst: 'B2', sta, che }));
+        assert.deepEqual(triggered('charging_complete').map(c => c.tokens.charged_energy), [1.5, 2]);
     });
 
     it('keeps the session over a restart of the app', async () => {
