@@ -42,7 +42,7 @@ describe('Zappi without data at start', () => {
     it('starts no flow for the first reading', async () => {
         await start({ status: undefined });
         await fake.publish('zappi', status({ pst: 'C2', sta: 3 }));
-        for (const id of ['ev_connected', 'ev_disconnected', 'charging_started', 'charger_status_changed', 'charge_mode_changed'])
+        for (const id of ['ev_connected', 'ev_disconnected', 'charging_started', 'charger_status_changed', 'charge_mode_changed', 'charger_locked'])
             assert.equal(triggered(id).length, 0, id);
         await fake.publish('zappi', status({ pst: 'A' }));
         assert.equal(triggered('ev_disconnected').length, 1);
@@ -421,6 +421,17 @@ describe('Zappi trigger cards', () => {
         assert.equal(triggered('ev_disconnected').length, 1);
         await fake.publish('zappi', status({ pst: 'B1' }));
         assert.equal(triggered('ev_connected').length, 1);
+    });
+
+    it('triggers when the charger is locked and unlocked, but not for its state at start', async () => {
+        await start({ status: status({ lck: 23 }) });
+        await fake.publish('zappi', status({ lck: 23 }));
+        assert.equal(triggered('charger_locked').length, 0);
+        await fake.publish('zappi', status({ lck: 22 }));
+        await fake.publish('zappi', status({ lck: 22 }));
+        assert.equal(triggered('charger_unlocked').length, 1);
+        await fake.publish('zappi', status({ lck: 23 }));
+        assert.equal(triggered('charger_locked').length, 1);
     });
 
     it('triggers for a charge mode or boost changed outside Homey', async () => {

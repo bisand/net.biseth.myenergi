@@ -666,6 +666,40 @@
             }
         },
         {
+            "id": "charger_locked",
+            "title": {
+                "en": "Charger locked",
+                "no": "Laderen ble låst",
+                "nl": "Lader vergrendeld",
+                "sv": "Laddaren låstes",
+                "de": "Ladegerät wurde gesperrt"
+            },
+            "hint": {
+                "en": "When Zappi becomes locked",
+                "no": "Når Zappi blir låst",
+                "nl": "Wanneer Zappi wordt vergrendeld",
+                "sv": "När Zappi blir låst",
+                "de": "Wenn Zappi gesperrt wird"
+            }
+        },
+        {
+            "id": "charger_unlocked",
+            "title": {
+                "en": "Charger unlocked",
+                "no": "Laderen ble låst opp",
+                "nl": "Lader ontgrendeld",
+                "sv": "Laddaren låstes upp",
+                "de": "Ladegerät wurde entsperrt"
+            },
+            "hint": {
+                "en": "When Zappi becomes unlocked",
+                "no": "Når Zappi blir låst opp",
+                "nl": "Wanneer Zappi wordt ontgrendeld",
+                "sv": "När Zappi blir upplåst",
+                "de": "Wenn Zappi entsperrt wird"
+            }
+        },
+        {
             "id": "charging_complete",
             "title": {
                 "en": "Charging complete",

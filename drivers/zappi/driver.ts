@@ -18,6 +18,8 @@ export class ZappiDriver extends MyEnergiDriver {
   private _boostModeChanged!: FlowCardTriggerDevice;
   private _evConnected!: FlowCardTriggerDevice;
   private _evDisconnected!: FlowCardTriggerDevice;
+  private _chargerLocked!: FlowCardTriggerDevice;
+  private _chargerUnlocked!: FlowCardTriggerDevice;
 
   protected readonly _capabilities: Capability[] = [
     new Capability('onoff', CapabilityType.Control, 1),
@@ -73,6 +75,8 @@ export class ZappiDriver extends MyEnergiDriver {
     this._boostModeChanged = this.homey.flow.getDeviceTriggerCard('boost_mode_changed');
     this._evConnected = this.homey.flow.getDeviceTriggerCard('ev_connected');
     this._evDisconnected = this.homey.flow.getDeviceTriggerCard('ev_disconnected');
+    this._chargerLocked = this.homey.flow.getDeviceTriggerCard('charger_locked');
+    this._chargerUnlocked = this.homey.flow.getDeviceTriggerCard('charger_unlocked');
     this.registerWidgetSettings();
 
     // Flow logic
@@ -264,6 +268,15 @@ export class ZappiDriver extends MyEnergiDriver {
       }
       await dev.removeSingleCharge();
     });
+  }
+
+  /**
+   * Trigger the flows for a charger that was locked or unlocked.
+   */
+  public triggerChargerLockFlow(device: Device, locked: boolean): void {
+    (locked ? this._chargerLocked : this._chargerUnlocked)
+      .trigger(device, {}, {})
+      .catch(this.logError);
   }
 
   /** Let the user choose which Zappi a charging widget shows. */
