@@ -421,7 +421,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this.updateChargeSession(evConnected, chargerStatusText);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
       this.triggerChargerStatusFlow(chargerStatusText);
-      if (chargerStatusText === ZappiStatusText.ChargeComplete)
+      // A full car that is plugged in is complete at once, with nothing charged.
+      if (chargerStatusText === ZappiStatusText.ChargeComplete && this._chargeAdded > 0)
         this.triggerChargingCompleteFlow();
     }
     this._lastChargerStatusText = chargerStatusText;
