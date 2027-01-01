@@ -19,6 +19,9 @@ const COMMAND_CONFIRMED = 254;
 // A boost that was never confirmed is not worth telling about for longer.
 const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
 
+// A phase with less than this is not one the car charges on.
+const MIN_PHASE_POWER = 100;
+
 export class ZappiDevice extends MyEnergiDevice {
 
   protected readonly deviceType = 'zappi';
@@ -293,6 +296,24 @@ export class ZappiDevice extends MyEnergiDevice {
   }
 
   /**
+   * How many phases the car draws on right now. The first three clamps are the
+   * charger's own, one for each phase. The phase setting only tells what is
+   * allowed, not what the car does.
+   */
+  private getActivePhaseCount(zappi: Zappi): number {
+    const manual = this._settings.powerCalculationMode === 'manual';
+    const clamps = [
+      { type: zappi.ectt1, power: zappi.ectp1, included: this._settings.includeCT1 },
+      { type: zappi.ectt2, power: zappi.ectp2, included: this._settings.includeCT2 },
+      { type: zappi.ectt3, power: zappi.ectp3, included: this._settings.includeCT3 },
+    ];
+    const active = clamps.filter(clamp => clamp.type === 'Internal Load'
+      && (!manual || clamp.included)
+      && Math.abs(clamp.power ?? 0) >= MIN_PHASE_POWER);
+    return Math.max(1, active.length);
+  }
+
+  /**
    * Assign and calculate values from Zappi.
    */
   private calculateValues(zappi: Zappi, initializing = false): void {
@@ -355,7 +376,10 @@ export class ZappiDevice extends MyEnergiDevice {
     this._frequency = zappi.frq ? zappi.frq : 0;
     if (Date.now() - this._greenLevelCommandedAt >= COMMAND_SETTLE_MS)
       this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
-    this._chargingCurrent = (this._chargingVoltage > 0) ? Math.round(this._chargingPower / this._chargingVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
+    // The current of one phase: P = U * I * phases.
+    this._chargingCurrent = (this._chargingVoltage > 0)
+      ? Math.round(this._chargingPower / (this._chargingVoltage * this.getActivePhaseCount(zappi)) * 100) / 100
+      : 0;
 
     // The same goes for the boost after a boost command.
     if (Date.now() - this._boostModeCommandedAt >= COMMAND_SETTLE_MS) {

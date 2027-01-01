@@ -54,7 +54,8 @@ describe('Zappi power', () => {
         const { device } = await start({ status: status({ ectp1: 2300, ectp2: 900, ectt3: 'Internal Load', ectp3: 460 }) });
         assert.equal(device.getCapabilityValue('measure_power'), 2760);
         assert.equal(device.getCapabilityValue('measure_voltage'), 230);
-        assert.equal(device.getCapabilityValue('measure_current'), 12);
+        // Two of the charger's clamps measure, so the car draws on two phases.
+        assert.equal(device.getCapabilityValue('measure_current'), 6);
         assert.equal(device.getCapabilityValue('measure_power_ct2'), 900);
         assert.deepEqual(device.errors, []);
     });
@@ -65,6 +66,22 @@ describe('Zappi power', () => {
             settings: { powerCalculationMode: 'manual', includeCT2: true },
         });
         assert.equal(device.getCapabilityValue('measure_power'), 900);
+    });
+
+    it('gives the current of one phase, also when the car changes the number of phases', async () => {
+        const phases = (l1: number, l2: number, l3: number) => status({
+            ectp1: l1, ectt2: 'Internal Load', ectp2: l2, ectt3: 'Internal Load', ectp3: l3, phaseSetting: 'THREE_PHASE',
+        });
+        const { device } = await start({ status: phases(2300, 2300, 2300) });
+        const current = () => device.getCapabilityValue('measure_current');
+        assert.equal(current(), 10);
+        // One phase, with a little left on the others.
+        await fake.publish('zappi', phases(2300, 30, 0));
+        assert.equal(current(), 10.13);
+        await fake.publish('zappi', phases(2300, 2300, 0));
+        assert.equal(current(), 10);
+        await fake.publish('zappi', phases(0, 0, 0));
+        assert.equal(current(), 0);
     });
 
     it('shows negative power only when the setting allows it', async () => {
