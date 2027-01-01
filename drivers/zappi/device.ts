@@ -19,6 +19,9 @@ const COMMAND_CONFIRMED = 254;
 // A boost that was never confirmed is not worth telling about for longer.
 const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
 
+// A phase with less than this is not one the car charges on.
+const MIN_PHASE_POWER = 100;
+
 /** What the charge of the connected car has done so far. */
 interface ChargeSession {
   chargingMs: number;
@@ -313,6 +316,23 @@ export class ZappiDevice extends MyEnergiDevice {
     return '0000';
   }
 
+  /** The power of each clamp that is part of the charging power. */
+  private getChargerClampPowers(zappi: Zappi): number[] {
+    const manual = this._settings.powerCalculationMode === 'manual';
+    const automatic = this._settings.powerCalculationMode === 'automatic';
+    const clamps = [
+      { type: zappi.ectt1, power: zappi.ectp1, included: this._settings.includeCT1 },
+      { type: zappi.ectt2, power: zappi.ectp2, included: this._settings.includeCT2 },
+      { type: zappi.ectt3, power: zappi.ectp3, included: this._settings.includeCT3 },
+      { type: zappi.ectt4, power: zappi.ectp4, included: this._settings.includeCT4 },
+      { type: zappi.ectt5, power: zappi.ectp5, included: this._settings.includeCT5 },
+      { type: zappi.ectt6, power: zappi.ectp6, included: this._settings.includeCT6 },
+    ];
+    return clamps
+      .filter(clamp => (automatic && clamp.type === 'Internal Load') || (manual && clamp.included))
+      .map(clamp => clamp.power ?? 0);
+  }
+
   /**
    * Assign and calculate values from Zappi.
    */
@@ -327,31 +347,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._deviceState = (zappi.sta !== undefined && zappi.sta !== null) ? zappi.sta as ZappiDeviceState : ZappiDeviceState.Unknown;
     if (Date.now() - this._phaseSettingCommandedAt >= COMMAND_SETTLE_MS)
       this._phaseSetting = this.getPhaseSettingText(zappi.phaseSetting) ?? this._phaseSetting;
-    this._chargingPower = 0;
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt1 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT1)) {
-      this._chargingPower += zappi.ectp1 ? zappi.ectp1 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt2 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT2)) {
-      this._chargingPower += zappi.ectp2 ? zappi.ectp2 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt3 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT3)) {
-      this._chargingPower += zappi.ectp3 ? zappi.ectp3 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt4 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT4)) {
-      this._chargingPower += zappi.ectp4 ? zappi.ectp4 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt5 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT5)) {
-      this._chargingPower += zappi.ectp5 ? zappi.ectp5 : 0;
-    }
-    if ((this._settings.powerCalculationMode === 'automatic' && zappi.ectt6 === 'Internal Load')
-      || (this._settings.powerCalculationMode === 'manual' && this._settings.includeCT6)) {
-      this._chargingPower += zappi.ectp6 ? zappi.ectp6 : 0;
-    }
+    const clampPowers = this.getChargerClampPowers(zappi);
+    this._chargingPower = clampPowers.reduce((sum, power) => sum + power, 0);
 
     if (this._settings.showNegativeValues === false) {
       this._chargingPower = this._chargingPower > 0 ? this._chargingPower : 0;
@@ -376,7 +373,12 @@ export class ZappiDevice extends MyEnergiDevice {
     this._frequency = zappi.frq ? zappi.frq : 0;
     if (Date.now() - this._greenLevelCommandedAt >= COMMAND_SETTLE_MS)
       this._minimumGreenLevel = zappi.mgl ? zappi.mgl : 0;
-    this._chargingCurrent = (this._chargingVoltage > 0) ? Math.round(this._chargingPower / this._chargingVoltage * 100) / 100 : 0; // P=U*I -> I=P/U
+    // The current of one phase: P = U * I * phases. Each clamp that measures is
+    // one phase, whatever the car is allowed to use, and there are at most three.
+    const phases = Math.min(3, Math.max(1, clampPowers.filter(power => Math.abs(power) >= MIN_PHASE_POWER).length));
+    this._chargingCurrent = (this._chargingVoltage > 0)
+      ? Math.round(this._chargingPower / (this._chargingVoltage * phases) * 100) / 100
+      : 0;
 
     // The same goes for the boost after a boost command.
     if (Date.now() - this._boostModeCommandedAt >= COMMAND_SETTLE_MS) {
