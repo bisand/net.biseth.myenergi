@@ -32,8 +32,21 @@ function findProblems(node: unknown, path: string, problems: string[]): string[]
     return problems;
 }
 
+/** Every key of a language file with the tokens of its text. */
+function describeTexts(node: object, path = ''): string[] {
+    return Object.entries(node).flatMap(([key, value]) => typeof value === 'string'
+        ? [`${path}${key} ${(value.match(/__\w+?__/g) ?? []).sort().join(' ')}`]
+        : describeTexts(value, `${path}${key}.`)).sort();
+}
+
 describe('Translations', () => {
     it('has every text of the app in all five languages', () => {
         assert.deepStrictEqual(findProblems(readProjectJson('app.json'), 'app', []), []);
+    });
+
+    it('has the same keys and tokens in every language file', () => {
+        const english = describeTexts(readProjectJson('locales', 'en.json'));
+        for (const language of LANGUAGES)
+            assert.deepStrictEqual(describeTexts(readProjectJson('locales', `${language}.json`)), english, language);
     });
 });

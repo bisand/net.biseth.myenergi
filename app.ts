@@ -139,7 +139,7 @@ export class MyEnergiApp extends Homey.App {
       return;
     }
     this._removedHubs.add(clientId);
-    await device.setUnavailable('The hub of this device is not in the app settings. Add it again, or remove the device and add it from another hub.')
+    await device.setUnavailable(this.homey.__('errors.hubNotInSettings'))
       .catch(this.logError);
   }
 
@@ -239,7 +239,7 @@ export class MyEnergiApp extends Homey.App {
           continue;
         await (ok
           ? device.setAvailable()
-          : device.setUnavailable('No data from myenergi. Check the hub serial number and API key in the app settings.')
+          : device.setUnavailable(this.homey.__('errors.noHubData'))
         ).catch(this.logError);
       }
     }

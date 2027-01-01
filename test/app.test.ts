@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
-import './support/homey';
+import { translate } from './support/homey';
 import { ErrorLog } from '../services/errorLog';
 import { anonymizeStatus } from '../services/diagnostics';
 import { flush, useFakeClock } from './support/harness';
@@ -67,6 +67,7 @@ async function startApp() {
     const App = require('../app') as new () => MyEnergiApp;
     const app = new App() as any;
     app.homey = {
+        __: translate,
         settings: {
             get: (key: string) => settings[key] ?? null,
             set: (key: string, value: unknown) => { settings[key] = value; },

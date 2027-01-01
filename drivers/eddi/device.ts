@@ -323,7 +323,7 @@ export class EddiDevice extends MyEnergiDevice {
       this.log(`Eddi was switched ${isOn ? 'on' : 'off'}`);
     } catch (error) {
       this.logError(`Switching the Eddi ${isOn ? 'on' : 'off'} failed:\n${error}`);
-      throw new Error(`Switching the Eddi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
+      throw new Error(this.homey.__(isOn ? 'errors.eddiSwitchOnFailed' : 'errors.eddiSwitchOffFailed'), { cause: error });
     }
   }
 
@@ -342,7 +342,7 @@ export class EddiDevice extends MyEnergiDevice {
       this.log(`Eddi boost started on heater ${heater} for ${minutes} minutes`);
     } catch (error) {
       this.logError(`Starting boost on heater ${heater} failed:\n${error}`);
-      throw new Error(`Starting the boost on heater ${heater} failed. Please check that the heater is connected and boostable.`, { cause: error });
+      throw new Error(this.homey.__('errors.eddiBoostStartFailed', { heater }), { cause: error });
     }
   }
 
@@ -360,7 +360,7 @@ export class EddiDevice extends MyEnergiDevice {
       this.log(`Eddi boost stopped on heater ${heater}`);
     } catch (error) {
       this.logError(`Stopping boost on heater ${heater} failed:\n${error}`);
-      throw new Error(`Stopping the boost on heater ${heater} failed.`, { cause: error });
+      throw new Error(this.homey.__('errors.eddiBoostStopFailed', { heater }), { cause: error });
     }
   }
 

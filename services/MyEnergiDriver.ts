@@ -165,12 +165,12 @@ export abstract class MyEnergiDriver extends Driver {
    */
   public async onPairListDevices() {
     if (!this.myenergiApp.clients || Object.keys(this.myenergiApp.clients).length < 1)
-      throw new Error('Can not find any myenergi hubs. Please add the hub credentials under myenergi app settings.');
+      throw new Error(this.homey.__('errors.noHubs'));
 
     try {
       return await this.listPairDevices();
     } catch (error) {
-      throw new Error(`An error occurred while trying to fetch devices. Please check your credentials in the app settings. (${error instanceof Error ? error.message : JSON.stringify(error)})`, { cause: error });
+      throw new Error(this.homey.__('errors.fetchDevicesFailed', { reason: error instanceof Error ? error.message : JSON.stringify(error) }), { cause: error });
     }
   }
 }

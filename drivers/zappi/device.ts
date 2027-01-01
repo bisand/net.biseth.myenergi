@@ -18,7 +18,6 @@ const SINGLE_CHARGE_NAME = 'Homey';
 const COMMAND_CONFIRMED = 254;
 // A boost that was never confirmed is not worth telling about for longer.
 const BOOST_UNCONFIRMED_MS = 10 * 60 * 1000;
-const ACCOUNT_REQUIRED_MESSAGE = 'Single charge needs your myenergi account sign-in. Add it under the myenergi app settings.';
 
 export class ZappiDevice extends MyEnergiDevice {
 
@@ -137,7 +136,7 @@ export class ZappiDevice extends MyEnergiDevice {
    */
   public requireStatus(): void {
     if (!this._hasStatus)
-      throw new Error('No data from myenergi yet.');
+      throw new Error(this.homey.__('errors.noStatusYet'));
   }
 
   /**
@@ -634,7 +633,7 @@ export class ZappiDevice extends MyEnergiDevice {
       await this.sendChargeMode(isOn ? this._lastOnState : ZappiChargeMode.Off);
     } catch (error) {
       this.logError(`Switching the Zappi ${isOn ? 'on' : 'off'} failed:\n${error}`);
-      throw new Error(`Switching the Zappi ${isOn ? 'on' : 'off'} failed.`, { cause: error });
+      throw new Error(this.homey.__(isOn ? 'errors.zappiSwitchOnFailed' : 'errors.zappiSwitchOffFailed'), { cause: error });
     }
     this.log(`Zappi was switched ${isOn ? 'on' : 'off'}`);
   }
@@ -653,7 +652,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this.log('Zappi was unlocked');
     } catch (error) {
       this.logError(`Unlocking the Zappi failed:\n${error}`);
-      throw new Error('Unlocking the Zappi failed.', { cause: error });
+      throw new Error(this.homey.__('errors.unlockFailed'), { cause: error });
     }
   }
 
@@ -664,7 +663,7 @@ export class ZappiDevice extends MyEnergiDevice {
   private get accountClient(): MyEnergiAccount {
     const accountClient = (this.homey.app as MyEnergiApp).accountClients[this.myenergiClientId];
     if (!accountClient)
-      throw new Error(ACCOUNT_REQUIRED_MESSAGE);
+      throw new Error(this.homey.__('errors.zappiAccountRequired'));
     return accountClient;
   }
 
@@ -677,7 +676,7 @@ export class ZappiDevice extends MyEnergiDevice {
     if (!this._accountDeviceId || this._accountDeviceIdClient !== accountClient) {
       const device = await accountClient.getDevice(`${this.deviceId}`);
       if (!device)
-        throw new Error('This Zappi was not found on your myenergi account.');
+        throw new Error(this.homey.__('errors.zappiNotOnAccount'));
       this._accountDeviceId = device.id;
       this._accountDeviceIdClient = accountClient;
     }
@@ -717,7 +716,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this.log(`Single charge set: ${kWh} kWh ${day} between ${fromTime} and ${toTime}`);
     } catch (error) {
       this.logError(`Setting the single charge failed:\n${error}`);
-      throw new Error(this.getSingleChargeErrorMessage(error, 'Setting the single charge failed.'), { cause: error });
+      throw new Error(this.getSingleChargeErrorMessage(error, this.homey.__('errors.singleChargeSetFailed')), { cause: error });
     }
   }
 
@@ -730,14 +729,14 @@ export class ZappiDevice extends MyEnergiDevice {
       this.log('Single charge removed');
     } catch (error) {
       this.logError(`Removing the single charge failed:\n${error}`);
-      throw new Error(this.getSingleChargeErrorMessage(error, 'Removing the single charge failed.'), { cause: error });
+      throw new Error(this.getSingleChargeErrorMessage(error, this.homey.__('errors.singleChargeRemoveFailed')), { cause: error });
     }
   }
 
   private getSingleChargeErrorMessage(error: unknown, fallback: string): string {
     const message = error instanceof Error ? error.message : '';
     if (message.includes('does not support charge schedules'))
-      return 'This Zappi does not support single charges.';
+      return this.homey.__('errors.singleChargeUnsupported');
     return message ? `${fallback} ${message}` : fallback;
   }
 
@@ -757,7 +756,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this._greenLevelCommandedAt = Date.now();
     } catch (error) {
       this.logError(`Setting minimum green level to ${value} failed:\n${error}`);
-      throw new Error('Setting the minimum green level failed.', { cause: error });
+      throw new Error(this.homey.__('errors.greenLevelFailed'), { cause: error });
     }
   }
 
@@ -784,7 +783,10 @@ export class ZappiDevice extends MyEnergiDevice {
       this.log(`Zappi phase setting changed to ${phaseSettingText}`);
     } catch (error) {
       this.logError(`Setting the Zappi phase setting to ${phaseSettingText} failed:\n${error}`);
-      throw new Error(`Setting the phase setting failed${serverReason ? ` (${serverReason})` : ''}. Please check that your Zappi supports phase switching.`, { cause: error });
+      const message = serverReason
+        ? this.homey.__('errors.phaseFailedReason', { reason: serverReason })
+        : this.homey.__('errors.phaseFailed');
+      throw new Error(message, { cause: error });
     }
   }
 
@@ -827,7 +829,7 @@ export class ZappiDevice extends MyEnergiDevice {
       await this.sendChargeMode(chargeMode);
     } catch (error) {
       this.logError(`Switching the Zappi charge mode ${this.getChargeModeText(chargeMode)} failed:\n${error}`);
-      throw new Error('Setting the charge mode failed.', { cause: error });
+      throw new Error(this.homey.__('errors.chargeModeFailed'), { cause: error });
     }
     this.setCapabilityValue('onoff', chargeMode !== ZappiChargeMode.Off).catch(this.logError);
     this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.logError);
@@ -872,7 +874,7 @@ export class ZappiDevice extends MyEnergiDevice {
       this.log(`Zappi changed boost mode ${this.getBoostModeText(boostMode)}`);
     } catch (error) {
       this.logError(`Switching the Zappi boost mode ${(this.getBoostModeText(boostMode))} failed:\n${error}`);
-      throw new Error('Setting the boost mode failed.', { cause: error });
+      throw new Error(this.homey.__('errors.boostModeFailed'), { cause: error });
     }
   }
 
@@ -893,7 +895,7 @@ export class ZappiDevice extends MyEnergiDevice {
       await this.sendChargeMode(chargeMode);
     } catch (error) {
       this.logError(`Switching the Zappi charge mode ${value} failed:\n${error}`);
-      throw new Error('Setting the charge mode failed.', { cause: error });
+      throw new Error(this.homey.__('errors.chargeModeFailed'), { cause: error });
     }
     this.setCapabilityValue('onoff', isOn).catch(this.logError);
     this.setCapabilityValue('charge_mode', `${chargeMode}`).catch(this.logError);
@@ -943,7 +945,7 @@ export class ZappiDevice extends MyEnergiDevice {
     else if (value == ZappiChargeModeText.Off)
       return ZappiChargeMode.Off;
     else
-      throw new Error(`Invalid charge mode text ${value}`);
+      throw new Error(this.homey.__('errors.invalidChargeMode', { value: `${value}` }));
   }
 
   private getChargeModeText(value: ZappiChargeMode): ZappiChargeModeText {
@@ -967,7 +969,7 @@ export class ZappiDevice extends MyEnergiDevice {
     else if (value == ZappiBoostModeText.Stop)
       return ZappiBoostMode.Stop;
     else
-      throw new Error(`Invalid boost mode text ${value}`);
+      throw new Error(this.homey.__('errors.invalidBoostMode', { value: `${value}` }));
   }
 
   public getBoostModeText(value: ZappiBoostMode): ZappiBoostModeText {
