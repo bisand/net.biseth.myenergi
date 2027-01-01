@@ -106,6 +106,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastBoostState = value;
   }
   private _lastEvConnected = false;
+  // Unknown until the first status.
+  private _lastChargerLocked: boolean | null = null;
   private _session: ChargeSession = NEW_SESSION;
   private _sessionReadAt = 0;
   private _sessionCharging = false;
@@ -426,6 +428,10 @@ export class ZappiDevice extends MyEnergiDevice {
     }
     this._lastEvConnected = evConnected;
 
+    if (!initializing && this._lastChargerLocked !== null && this._chargerLocked !== this._lastChargerLocked)
+      this.triggerChargerLockFlow(this._chargerLocked);
+    this._lastChargerLocked = this._chargerLocked;
+
     const chargerStatusText = this.getChargerStatusText(this._chargerStatus, this._deviceState);
     this.updateChargeSession(evConnected, chargerStatusText);
     if (!initializing && this._lastChargerStatusText !== null && chargerStatusText !== this._lastChargerStatusText) {
@@ -565,6 +571,13 @@ export class ZappiDevice extends MyEnergiDevice {
     this.driver.ready().then(() => {
       (this.driver as ZappiDriver).triggerChargerStatusFlow(this, tokens, state);
     });
+  }
+
+  /** Trigger the flows for a charger that was locked or unlocked. */
+  private triggerChargerLockFlow(locked: boolean): void {
+    this.driver.ready().then(() => {
+      (this.driver as ZappiDriver).triggerChargerLockFlow(this, locked);
+    }).catch(this.logError);
   }
 
   /** Trigger charging complete flows, with what the session has done. */
