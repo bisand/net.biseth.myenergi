@@ -9,6 +9,9 @@ export class EddiDriver extends MyEnergiDriver {
 
   protected readonly deviceType = 'eddi';
   private _temperatureChanged!: FlowCardTriggerDevice;
+  private _heatingStarted!: FlowCardTriggerDevice;
+  private _heatingStopped!: FlowCardTriggerDevice;
+  private _maxTemperatureReached!: FlowCardTriggerDevice;
   protected readonly _capabilities: Capability[] = [
     new Capability('onoff', CapabilityType.Control, 1),
     new Capability('heater_status', CapabilityType.Sensor, 2),
@@ -86,10 +89,37 @@ export class EddiDriver extends MyEnergiDriver {
       await dev.stopBoost(args.heater);
     });
 
+    this._heatingStarted = this.homey.flow.getDeviceTriggerCard('eddi_heating_started');
+    this._heatingStopped = this.homey.flow.getDeviceTriggerCard('eddi_heating_stopped');
+    this._maxTemperatureReached = this.homey.flow.getDeviceTriggerCard('eddi_max_temperature_reached');
+
+    const heatingCondition = this.homey.flow.getConditionCard('eddi_is_heating');
+    heatingCondition.registerRunListener(async (args) => {
+      const dev: EddiDevice = args.device;
+      if (!dev) {
+        this.logError('Unable to detect device on flow: eddi_is_heating');
+        return;
+      }
+      dev.requireStatus();
+      return dev.isHeating;
+    });
+
     this._temperatureChanged = this.homey.flow.getDeviceTriggerCard('eddi_temperature_changed');
     // The card fires once per probe, so only run the flow whose selected
     // probe matches the one that reported a new temperature.
     this._temperatureChanged.registerRunListener((args, state) => args.probe === state.probe);
+  }
+
+  public triggerHeatingFlow(device: Device, heating: boolean): void {
+    (heating ? this._heatingStarted : this._heatingStopped)
+      .trigger(device, {}, {})
+      .catch(this.logError);
+  }
+
+  public triggerMaxTemperatureFlow(device: Device): void {
+    this._maxTemperatureReached
+      .trigger(device, {}, {})
+      .catch(this.logError);
   }
 
   public triggerTemperatureChangedFlow(device: Device, tokens?: object | undefined, state?: object | undefined) {

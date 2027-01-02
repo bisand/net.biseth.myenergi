@@ -5,6 +5,9 @@ import { calculateDirectionalEnergy, calculateEnergy, COMMAND_SETTLE_MS, isComma
 import { EddiDriver } from './driver';
 import { EddiData } from "./EddiData";
 
+const isHeatingStatus = (status: EddiHeaterStatus): boolean =>
+  status === EddiHeaterStatus.Diverting || status === EddiHeaterStatus.Boost;
+
 export class EddiDevice extends MyEnergiDevice {
 
   protected readonly deviceType = 'eddi';
@@ -36,6 +39,21 @@ export class EddiDevice extends MyEnergiDevice {
   // False until the hub has answered. Nothing is written before that.
   private _hasStatus = false;
   private _modeCommandedAt = 0;
+  // The last status from the hub. A command here does not change it.
+  private _reportedStatus: EddiHeaterStatus | null = null;
+
+  public get isHeating(): boolean {
+    return isHeatingStatus(this._heaterStatus);
+  }
+
+  /**
+   * Give an error until the hub has answered. The values are only defaults then,
+   * and a flow condition would answer from them.
+   */
+  public requireStatus(): void {
+    if (!this._hasStatus)
+      throw new Error(this.homey.__('errors.noStatusYet'));
+  }
 
   private _lastEnergyCalculation: Date = new Date();
   private _lastCT1Power = 0;
@@ -105,6 +123,7 @@ export class EddiDevice extends MyEnergiDevice {
     if (Date.now() - this._modeCommandedAt >= COMMAND_SETTLE_MS) {
       this._onOff = (eddi.sta === EddiHeaterStatus.Stopped) ? EddiMode.Off : EddiMode.On;
       this._heaterStatus = this._lastHeaterStatus = eddi.sta;
+      this.triggerStatusFlows(eddi.sta);
     }
     this._ct1Power = eddi.ectp1 ? eddi.ectp1 : 0;
     this._ct2Power = eddi.ectp2 ? eddi.ectp2 : 0;
@@ -116,7 +135,7 @@ export class EddiDevice extends MyEnergiDevice {
     if (eddi.ht2) this._heater2BaseName = eddi.ht2;
     // hno is only the *selected* heater; it is actually heating only while
     // the Eddi is diverting or boosting.
-    const heating = this._heaterStatus === EddiHeaterStatus.Diverting || this._heaterStatus === EddiHeaterStatus.Boost;
+    const heating = this.isHeating;
     this._heater1Name = this._heater1BaseName + (heating && eddi.hno === 1 ? ': ON' : ': OFF');
     this._heater2Name = this._heater2BaseName + (heating && eddi.hno === 2 ? ': ON' : ': OFF');
     this._systemVoltage = eddi.vol ? (eddi.vol / 10) : 0;
@@ -153,6 +172,23 @@ export class EddiDevice extends MyEnergiDevice {
       });
     }
     this._hasStatus = true;
+  }
+
+  /** Trigger the flows for what has changed since the last status from the hub. */
+  private triggerStatusFlows(status: EddiHeaterStatus): void {
+    const last = this._reportedStatus;
+    this._reportedStatus = status;
+    if (last === null || status === last)
+      return;
+    const heating = isHeatingStatus(status);
+    const heatingChanged = heating !== isHeatingStatus(last);
+    this.driver.ready().then(() => {
+      const driver = this.driver as EddiDriver;
+      if (heatingChanged)
+        driver.triggerHeatingFlow(this, heating);
+      if (status === EddiHeaterStatus.Hot)
+        driver.triggerMaxTemperatureFlow(this);
+    }).catch(this.logError);
   }
 
   /** Reset the total meter, and the meters of the energy from and to the grid. */
