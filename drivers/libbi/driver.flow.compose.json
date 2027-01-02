@@ -1,4 +1,38 @@
 {
+    "triggers": [
+        {
+            "id": "libbi_status_changed",
+            "$filter": "capabilities=libbi_status",
+            "title": {
+                "en": "Libbi status changed",
+                "no": "Libbi-status endret",
+                "nl": "Libbi-status gewijzigd",
+                "sv": "Libbi-status har ändrats",
+                "de": "Libbi-Status geändert"
+            },
+            "hint": {
+                "en": "When the status of the Libbi changes, for example from charging to discharging",
+                "no": "Når statusen til Libbi endres, for eksempel fra lading til utlading",
+                "nl": "Wanneer de status van de Libbi verandert, bijvoorbeeld van laden naar ontladen",
+                "sv": "När Libbis status ändras, till exempel från laddning till urladdning",
+                "de": "Wenn sich der Status des Libbi ändert, zum Beispiel von Laden zu Entladen"
+            },
+            "tokens": [
+                {
+                    "name": "libbi_status",
+                    "type": "string",
+                    "title": {
+                        "en": "Libbi status",
+                        "no": "Libbi-status",
+                        "nl": "Libbi-status",
+                        "sv": "Libbi-status",
+                        "de": "Libbi-Status"
+                    },
+                    "example": "Discharging"
+                }
+            ]
+        }
+    ],
     "actions": [
         {
             "id": "set_libbi_mode",
@@ -249,6 +283,113 @@
         }
     ],
     "conditions": [
+        {
+            "id": "libbi_mode_is",
+            "$filter": "capabilities=libbi_mode_selector",
+            "title": {
+                "en": "Libbi mode !{{is|isn't}}",
+                "no": "Libbi-modus !{{er|er ikke}}",
+                "nl": "Libbi-modus !{{is|is niet}}",
+                "sv": "Libbi-läget !{{är|är inte}}",
+                "de": "Libbi-Modus !{{ist|ist nicht}}"
+            },
+            "titleFormatted": {
+                "en": "Libbi mode !{{is|isn't}} [[libbi_mode]]",
+                "no": "Libbi-modus !{{er|er ikke}} [[libbi_mode]]",
+                "nl": "Libbi-modus !{{is|is niet}} [[libbi_mode]]",
+                "sv": "Libbi-läget !{{är|är inte}} [[libbi_mode]]",
+                "de": "Libbi-Modus !{{ist|ist nicht}} [[libbi_mode]]"
+            },
+            "hint": {
+                "en": "Checks the current operating mode of the Libbi",
+                "no": "Sjekker gjeldende driftsmodus på Libbi",
+                "nl": "Controleert de huidige bedrijfsmodus van de Libbi",
+                "sv": "Kontrollerar Libbis aktuella driftläge",
+                "de": "Überprüft den aktuellen Betriebsmodus des Libbi"
+            },
+            "args": [
+                {
+                    "type": "dropdown",
+                    "name": "libbi_mode",
+                    "title": {
+                        "en": "Libbi Mode",
+                        "no": "Libbi-modus",
+                        "nl": "Libbi-modus",
+                        "sv": "Libbi-läge",
+                        "de": "Libbi-Modus"
+                    },
+                    "placeholder": {
+                        "en": "Select a value",
+                        "no": "Velg en verdi",
+                        "nl": "Selecteer een waarde",
+                        "sv": "Välj ett värde",
+                        "de": "Wert auswählen"
+                    },
+                    "values": [
+                        {
+                            "id": "NORMAL",
+                            "label": {
+                                "en": "Normal",
+                                "no": "Normal",
+                                "nl": "Normaal",
+                                "sv": "Normal",
+                                "de": "Normal"
+                            }
+                        },
+                        {
+                            "id": "STOP",
+                            "label": {
+                                "en": "Stopped",
+                                "no": "Stoppet",
+                                "nl": "Gestopt",
+                                "sv": "Stoppad",
+                                "de": "Gestoppt"
+                            }
+                        },
+                        {
+                            "id": "EXPORT",
+                            "label": {
+                                "en": "Export",
+                                "no": "Eksport",
+                                "nl": "Exporteren",
+                                "sv": "Export",
+                                "de": "Export"
+                            }
+                        },
+                        {
+                            "id": "CAPTURE",
+                            "label": {
+                                "en": "Capture",
+                                "no": "Fangst",
+                                "nl": "Vastleggen",
+                                "sv": "Fånga",
+                                "de": "Erfassen"
+                            }
+                        },
+                        {
+                            "id": "MATCH",
+                            "label": {
+                                "en": "Match",
+                                "no": "Tilpass",
+                                "nl": "Matchen",
+                                "sv": "Matcha",
+                                "de": "Angleichen"
+                            }
+                        },
+                        {
+                            "id": "CHARGE",
+                            "label": {
+                                "en": "Charge",
+                                "no": "Lading",
+                                "nl": "Opladen",
+                                "sv": "Laddning",
+                                "de": "Laden"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
         {
             "id": "libbi_charge_from_grid_enabled",
             "$filter": "capabilities=libbi_charge_from_grid",

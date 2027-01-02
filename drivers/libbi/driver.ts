@@ -3,10 +3,13 @@ import { Capability } from '../../models/Capability';
 import { CapabilityType } from '../../models/CapabilityType';
 import { PairDevice } from '../../models/PairDevice';
 import { LibbiDevice } from './device';
+import { Device, FlowCardTriggerDevice } from 'homey';
 
 export class LibbiDriver extends MyEnergiDriver {
 
   protected readonly deviceType = 'libbi';
+  private _statusChanged!: FlowCardTriggerDevice;
+
   protected readonly _capabilities: Capability[] = [
     new Capability('libbi_mode_selector', CapabilityType.Control, 1),
     new Capability('button.reset_meter', CapabilityType.Control, 2),
@@ -49,6 +52,19 @@ export class LibbiDriver extends MyEnergiDriver {
    * onInit is called when the driver is initialized.
    */
   protected registerFlowCards(): void {
+    this._statusChanged = this.homey.flow.getDeviceTriggerCard('libbi_status_changed');
+
+    const modeCondition = this.homey.flow.getConditionCard('libbi_mode_is');
+    modeCondition.registerRunListener(async (args) => {
+      const dev: LibbiDevice = args.device;
+      if (!dev) {
+        this.logError('Unable to detect device on flow: libbi_mode_is');
+        return;
+      }
+      dev.requireStatus();
+      return dev.mode === args.libbi_mode;
+    });
+
     const setLibbiModeAction = this.homey.flow.getActionCard('set_libbi_mode');
     setLibbiModeAction.registerRunListener(async (args, state) => {
       const dev: LibbiDevice = args.device;
@@ -106,6 +122,12 @@ export class LibbiDriver extends MyEnergiDriver {
 
    
    
+  public triggerStatusFlow(device: Device, status: string): void {
+    this._statusChanged
+      .trigger(device, { libbi_status: status }, {})
+      .catch(this.logError);
+  }
+
   /** The battery and the solar generation of a Libbi are paired as two devices. */
   protected toPairDevices(found: FoundDevice, name: string, settings: PairSettings): PairDevice[] {
     const [battery] = super.toPairDevices(found, name, settings);
