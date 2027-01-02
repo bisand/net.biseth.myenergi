@@ -3669,6 +3669,25 @@
           },
           "children": [
             {
+              "id": "backfillEnergy",
+              "type": "checkbox",
+              "value": false,
+              "label": {
+                "en": "Fill in energy after an outage",
+                "no": "Fyll inn energi etter et avbrudd",
+                "nl": "Energie aanvullen na een onderbreking",
+                "sv": "Fyll i energi efter ett avbrott",
+                "de": "Energie nach einem Ausfall ergänzen"
+              },
+              "hint": {
+                "en": "When the app has had no data, the total energy is filled in from the history at myenergi. Only whole hours are filled in, and only with automatically selected CTs. Homey Energy shows the energy at the time it is added.",
+                "no": "Når appen ikke har fått data, fylles total energi inn fra historikken hos myenergi. Bare hele timer fylles inn, og bare når CT velges automatisk. Homey Energy viser energien på tidspunktet den legges til.",
+                "nl": "Als de app geen gegevens heeft gehad, wordt de totale energie aangevuld uit de geschiedenis bij myenergi. Alleen hele uren worden aangevuld, en alleen als de CT's automatisch worden gekozen. Homey Energy toont de energie op het moment dat die wordt toegevoegd.",
+                "sv": "När appen inte har fått data fylls den totala energin i från historiken hos myenergi. Bara hela timmar fylls i, och bara när CT väljs automatiskt. Homey Energy visar energin vid den tidpunkt den läggs till.",
+                "de": "Wenn die App keine Daten erhalten hat, wird die Gesamtenergie aus dem Verlauf bei myenergi ergänzt. Nur ganze Stunden werden ergänzt, und nur bei automatisch ausgewählten CTs. Homey Energy zeigt die Energie zu dem Zeitpunkt, an dem sie hinzugefügt wird."
+              }
+            },
+            {
               "id": "showNegativeValues",
               "type": "checkbox",
               "value": true,
