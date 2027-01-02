@@ -13,6 +13,7 @@ export interface ZappiSettings {
   includeHouseCT5?: boolean;
   includeHouseCT6?: boolean;
   showNegativeValues?: boolean;
+  backfillEnergy?: boolean;
   totalEnergyOffset?: number;
   siteName?: string;
   hubSerial?: string;

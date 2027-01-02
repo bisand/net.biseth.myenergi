@@ -149,7 +149,7 @@ export class ZappiDriver extends MyEnergiDriver {
         return;
       }
       dev.log('Resetting energy meter from flow');
-      await dev.setCapabilityValue('meter_power', 0);
+      await dev.resetEnergyMeter();
     });
 
     const startChargingAction = this.homey.flow.getActionCard('start_charging');

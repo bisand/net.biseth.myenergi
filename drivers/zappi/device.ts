@@ -4,6 +4,7 @@ import { MyEnergiApp } from '../../app';
 import { ZappiSettings } from '../../models/ZappiSettings';
 import { calculateDirectionalEnergy, COMMAND_SETTLE_MS, isCommandSuccessful } from '../../tools';
 import { ZappiDriver } from './driver';
+import { EnergyGap, HISTORY_DELAY, MAX_GAP, readGapHistory, toWholeHours } from '../../services/EnergyBackfill';
 import { ZappiBoostModeText } from './ZappiBoostModeText';
 import { ZappiChargeModeText } from './ZappiChargeModeText';
 import { ZappiData } from "./ZappiData";
@@ -135,6 +136,8 @@ export class ZappiDevice extends MyEnergiDevice {
     this._minimumGreenLevel = value;
   }
   private _settings!: ZappiSettings;
+  private _fillingGaps = false;
+  private _gapsTriedAt = 0;
   private _powerCalculationModeSetToAuto!: boolean;
 
   private _lastEnergyCalculation: Date = new Date();
@@ -213,9 +216,7 @@ export class ZappiDevice extends MyEnergiDevice {
     this.registerCapabilityListener('set_minimum_green_level', this.onCapabilityGreenLevel.bind(this));
     this.registerCapabilityListener('zappi_phase_setting', this.onCapabilityPhaseSetting.bind(this));
 
-    this.registerCapabilityListener('button.reset_meter', async () => {
-      this.setCapabilityValue('meter_power', 0);
-    });
+    this.registerCapabilityListener('button.reset_meter', () => this.resetEnergyMeter());
     this.registerCapabilityListener('button.reload_capabilities', async () => {
       this.reloadCapabilities().catch(this.logError);
     });
@@ -269,6 +270,73 @@ export class ZappiDevice extends MyEnergiDevice {
     this._lastEnergyCalculation = new Date();
 
     this.updateCapability('meter_power', meter_power).catch(this.logError);
+
+    this.noteEnergyGap();
+    this.fillEnergyGaps().catch(this.logError);
+  }
+
+  /** Reset the total meter. Energy from before is not filled in afterwards. */
+  public async resetEnergyMeter(): Promise<void> {
+    await this.setStoreValue('energyGaps', []);
+    await this.setCapabilityValue('meter_power', 0);
+  }
+
+  /**
+   * Remember the time the app got no data, if the energy of it is to be filled
+   * in. The time counted until is stored, so that a restart is covered too.
+   * In manual mode, the meter can have other clamps than the history has.
+   */
+  private noteEnergyGap(): void {
+    const now = Date.now();
+    const countedUntil: number | null = this.getStoreValue('energyCountedUntil');
+    this.setStoreValue('energyCountedUntil', now).catch(this.logError);
+    if (!countedUntil || now - countedUntil <= this.maxEnergyGapSeconds * 1000 || !this.fillsEnergyGaps())
+      return;
+    const gap = toWholeHours(countedUntil, now);
+    if (gap)
+      this.setStoreValue('energyGaps', [...this.energyGaps, gap]).catch(this.logError);
+  }
+
+  private fillsEnergyGaps(): boolean {
+    const settings: ZappiSettings = this.getSettings();
+    return settings.backfillEnergy === true && settings.powerCalculationMode === 'automatic';
+  }
+
+  private get energyGaps(): EnergyGap[] {
+    return this.getStoreValue('energyGaps') ?? [];
+  }
+
+  /** Add the energy of the remembered gaps to the total meter. */
+  private async fillEnergyGaps(): Promise<void> {
+    const now = Date.now();
+    // Not more often than this, also when myenergi does not answer.
+    if (this._fillingGaps || now - this._gapsTriedAt < HISTORY_DELAY || !this.fillsEnergyGaps())
+      return;
+    const ready = this.energyGaps.filter(gap => now - gap.to >= HISTORY_DELAY);
+    const client = this.myenergiClient;
+    if (!ready.length || !client)
+      return;
+    this._fillingGaps = true;
+    this._gapsTriedAt = now;
+    try {
+      for (const gap of ready) {
+        const records = await readGapHistory(client, `Z${this.deviceId}`, gap);
+        // Gone if the meter was reset in the meantime.
+        const isGap = (other: EnergyGap) => other.from === gap.from && other.to === gap.to;
+        if (!this.energyGaps.some(isGap) || (!records && now - gap.to < MAX_GAP))
+          continue;
+        // Removed first, so that it can never be added twice.
+        await this.setStoreValue('energyGaps', this.energyGaps.filter(other => !isGap(other)));
+        const joules = (records ?? []).reduce((sum, record) =>
+          sum + (record.h1d ?? 0) + (record.h1b ?? 0) + (record.h2d ?? 0) + (record.h2b ?? 0) + (record.h3d ?? 0) + (record.h3b ?? 0), 0);
+        if (joules <= 0)
+          continue;
+        await this.setCapabilityValue('meter_power', (this.getCapabilityValue('meter_power') || 0) + joules / 3600000);
+        this.log(`Added ${joules / 3600000} kWh for ${new Date(gap.from).toISOString()} - ${new Date(gap.to).toISOString()}`);
+      }
+    } finally {
+      this._fillingGaps = false;
+    }
   }
 
   /**
