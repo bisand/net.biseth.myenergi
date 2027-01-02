@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { CLIENT_ID, createDevice, createHomey, FakeHomey, SERIAL, useFakeClock } from './support/harness';
+import { CLIENT_ID, createDevice, createHomey, FakeHomey, SERIAL, flush, useFakeClock } from './support/harness';
 import { getFakeLibbiData } from '../tools';
 
 function status(changes: object = {}) {
@@ -96,6 +96,30 @@ describe('Libbi', () => {
 });
 
 describe('Libbi flow cards', () => {
+    it('starts the status trigger when the status changes', async () => {
+        await start();
+        const triggered = () => fake.flow.getDeviceTriggerCard('libbi_status_changed').triggered;
+        await fake.publish('libbi', status());
+        await flush();
+        assert.equal(triggered().length, 0);
+        await fake.publish('libbi', status({ sta: 6 }));
+        await fake.publish('libbi', status({ sta: 6 }));
+        await flush();
+        assert.deepEqual(triggered().map(t => t.tokens), [{ libbi_status: 'Discharging' }]);
+    });
+
+    it('tells in a condition which mode the Libbi is in', async () => {
+        const { device } = await start({ status: status({ lmo: 'STOP' }) });
+        const condition = fake.flow.getConditionCard('libbi_mode_is');
+        assert.equal(await condition.run({ device, libbi_mode: 'STOP' }), true);
+        assert.equal(await condition.run({ device, libbi_mode: 'NORMAL' }), false);
+    });
+
+    it('gives an error from the mode condition until the hub has answered', async () => {
+        const { device } = await start({ status: null });
+        await assert.rejects(fake.flow.getConditionCard('libbi_mode_is').run({ device, libbi_mode: 'NORMAL' }));
+    });
+
     it('sets the mode', async () => {
         const { device } = await start();
         await fake.flow.getActionCard('set_libbi_mode').run({ device, libbi_mode: 'EXPORT' });
