@@ -252,6 +252,7 @@
             background: var(--danger) !important;
         }
 
+        #app .has-problem .dot,
         #app .has-error .dot {
             display: block !important;
         }
@@ -412,6 +413,10 @@
             </button>
             <div class="hub-body">
                 <div class="hub-status notice"></div>
+                <div class="hub-live" hidden>
+                    <p class="hub-answer hint"></p>
+                    <div class="hub-problem notice"></div>
+                </div>
                 <div class="field">
                     <label>Hub name</label>
                     <input data-field="hubname" type="text" value="" />
@@ -508,6 +513,45 @@
                 return [hub.hubname, hub.username].filter(x => x).join(' · ');
             }
 
+            const PROBLEMS = {
+                credentials: 'myenergi does not accept the serial number and API key.',
+                network: 'Homey cannot reach myenergi. Check the internet connection, and the base URL under Advanced.',
+                server: 'myenergi answers with an error. Please try again later.',
+                none: 'myenergi answers now. Homey gets new values at the next update.',
+            };
+
+            function when(iso) {
+                const time = new Date(iso);
+                return time.toDateString() === new Date().toDateString() ? time.toLocaleTimeString() : time.toLocaleString();
+            }
+
+            // Show on a hub card how the hub has answered the app.
+            function showStatus(card, status) {
+                const failing = !!status && status.failedPolls > 0;
+                card.classList.toggle('has-problem', failing);
+                card.querySelector('.hub-live').hidden = !status;
+                if (!status) return;
+                const last = status.lastAnswer ? `Last answer from myenergi: ${when(status.lastAnswer)}.` : 'No answer from myenergi since the app started.';
+                card.querySelector('.hub-answer').textContent = failing ? `${last} Failed tries since then: ${status.failedPolls}.` : last;
+                setNotice(card.querySelector('.hub-problem'), failing ? PROBLEMS[status.problem] : '', 'warning');
+            }
+
+            async function loadStatus() {
+                if (!hubs.length) return;
+                let list;
+                try {
+                    list = await api('/hub-status/', {});
+                } catch (error) {
+                    return;
+                }
+                if (!Array.isArray(list)) return;
+                hubs.forEach(hub => {
+                    hub.status = list.find(s => s.hubname === hub.savedName && s.username === hub.username);
+                    // Not drawn again, so that a field being typed in keeps the focus.
+                    if (hub.refresh) hub.refresh();
+                });
+            }
+
             function renderHubs() {
                 const container = $('hubs');
                 container.innerHTML = '';
@@ -537,12 +581,13 @@
                         const text = card.querySelector('.how-text');
                         text.hidden = !text.hidden;
                     });
-                    const refresh = () => {
+                    const refresh = hub.refresh = () => {
                         title.textContent = hub.hubname || 'New hub';
+                        showStatus(card, hub.status);
                         // A hub with an error shows the first line of it, also when closed.
                         sub.textContent = hub.error
                             ? [hub.username, hub.error.split('\n')[0]].filter(x => x).join(' · ')
-                            : [hub.username, `every ${hub.pollInterval || DEFAULT_POLL_INTERVAL} s`].filter(x => x).join(' · ');
+                            : [hub.username, hub.status && hub.status.failedPolls ? 'no answer from myenergi' : `every ${hub.pollInterval || DEFAULT_POLL_INTERVAL} s`].filter(x => x).join(' · ');
                     };
                     card.querySelectorAll('[data-field]').forEach(input => {
                         const field = input.dataset.field;
@@ -810,7 +855,8 @@
                     if (err) return Homey.alert(err);
                     Homey.set('myenergiHubs', myenergiHubs, err => {
                         if (err) return Homey.alert(err);
-                        hubs.forEach(hub => { hub.savedName = hub.hubname; });
+                        // The app starts over with the saved hubs, so the old status no longer counts.
+                        hubs.forEach(hub => { hub.savedName = hub.hubname; hub.status = undefined; });
                         renderHubs();
                         updateSavedAccount();
                         if ($('signInStatus').className.includes('ok'))
@@ -870,6 +916,7 @@
                     updateSavedAccount();
                     showSignIn();
                     renderHubs();
+                    loadStatus();
                 });
             });
 

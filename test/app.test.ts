@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { MyEnergi, MyEnergiAccount, MyEnergiAccountError } from 'myenergi-api';
+import { Digest } from 'myenergi-api/dist/src/Digest';
 import { readProjectJson, translate } from './support/homey';
 import { ErrorLog } from '../services/errorLog';
 import { anonymizeStatus } from '../services/diagnostics';
@@ -471,5 +472,34 @@ describe('sign-in checks', () => {
         MyEnergiAccount.prototype.getHubs = async () => [{ hubName: 'Home', serialNo: 12345678, hubPassword: 'key' }] as any;
         assert.deepEqual(await app.getAccountHubs({ username: 'a@example.com', password: 'p' }),
             { result: 'ok', hubs: [{ hubName: 'Home', serialNo: '12345678', apiKey: 'key' }] });
+    });
+});
+
+describe('hub status for the settings page', () => {
+    const realGet = Digest.prototype.get;
+    afterEach(() => { Digest.prototype.get = realGet; });
+
+    it('tells when a hub last answered, without asking for a reason', async () => {
+        Digest.prototype.get = async () => { throw new Error('not expected'); };
+        const app = await startApp();
+        assert.deepEqual(await app.getHubStatus(), [
+            { hubname: HUB.hubname, username: HUB.username, lastAnswer: '2026-06-15T12:00:00.000Z', failedPolls: 0, problem: null },
+        ]);
+    });
+
+    it('tells why a hub does not answer, without its API key', async () => {
+        answer = async () => [];
+        const app = await startApp();
+        const problem = async (error: unknown) => {
+            Digest.prototype.get = async () => { if (error) throw error; return '[]'; };
+            const [status] = await app.getHubStatus();
+            assert.equal(status.failedPolls, 1);
+            assert.doesNotMatch(JSON.stringify(status), new RegExp(HUB.password));
+            return status.problem;
+        };
+        assert.equal(await problem('Authentication failed'), 'credentials');
+        assert.equal(await problem(new Error('getaddrinfo ENOTFOUND')), 'network');
+        assert.equal(await problem('status code failed!!'), 'server');
+        assert.equal(await problem(null), 'none');
     });
 });

@@ -14,11 +14,11 @@ const { JSDOM } = require('jsdom');
 
 const HUB = { hubname: 'Home', username: '12345678', password: 'key', pollInterval: 60, accountEmail: '', accountPassword: '' };
 
-async function openPage(stored: { [key: string]: any } = {}) {
+async function openPage(stored: { [key: string]: any } = {}, given: { [path: string]: any } = {}) {
     const { window } = new JSDOM(readFileSync('settings/index.html', 'utf8'), { runScripts: 'dangerously' });
     window.Element.prototype.scrollIntoView = () => { };
     const requests: [string, any][] = [];
-    const answers: { [path: string]: any } = { '/login/': { result: 'ok' }, '/account-login/': { result: 'ok' } };
+    const answers: { [path: string]: any } = { '/login/': { result: 'ok' }, '/account-login/': { result: 'ok' }, ...given };
     const alerts: unknown[] = [];
     window.onHomeyReady({
         ready: () => { },
@@ -69,6 +69,22 @@ describe('settings page', () => {
         assert.deepEqual(page.requests, [['/login/', { username: '12345678', password: 'key', apiBaseUrl: 'https://s18.myenergi.net' }]]);
         assert.deepEqual(page.stored.myenergiHubs, [{ ...HUB, hubname: 'My_house', pollInterval: 5 }]);
         assert.deepEqual(page.alerts, []);
+    });
+
+    it('shows when a hub last answered, and why it does not', async () => {
+        const page = await openPage({ myenergiHubs: [HUB] }, {
+            '/hub-status/': [{ hubname: 'Home', username: '12345678', lastAnswer: '2026-06-15T12:00:00.000Z', failedPolls: 3, problem: 'credentials' }],
+        });
+        assert.match(page.get('.hub-answer').textContent, /^Last answer from myenergi: .*Failed tries since then: 3\.$/);
+        assert.match(page.get('.hub-problem').textContent, /does not accept/);
+        assert.match(page.get('.hub-sub').textContent, /no answer/);
+        assert.ok(page.get('.hub-card').classList.contains('has-problem'));
+    });
+
+    it('shows no status for a hub that is not saved', async () => {
+        const page = await openPage();
+        await page.click('#addHub');
+        assert.equal(page.get('.hub-live').hidden, true);
     });
 
     it('saves a shorter interval for charging only when one is given', async () => {

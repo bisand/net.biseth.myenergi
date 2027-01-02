@@ -29,6 +29,12 @@ module.exports = {
         return await app.getDiagnostics();
     },
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async postHubStatus(data: { homey: Homey, body: any }) {
+        const app = data.homey.app as MyEnergiApp;
+        return await app.getHubStatus();
+    },
+
     // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
     async getTest(data: { homey: Homey, query: any }) {
         // you can access query parameters like "/?foo=bar" through `query.foo`
