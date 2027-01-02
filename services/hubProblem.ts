@@ -13,13 +13,25 @@ const STATUS_PATH = '/cgi-jstatus-*';
 export async function findHubProblem(apiBaseUrl: string, serialNo: string, apiKey: string, timeoutMs: number): Promise<HubProblem> {
   try {
     const digest = new Digest(apiBaseUrl, serialNo, apiKey);
-    await withTimeout(digest.get(new URL(STATUS_PATH, apiBaseUrl)), timeoutMs);
-    return 'none';
+    const answer = await withTimeout(digest.get(new URL(STATUS_PATH, apiBaseUrl)), timeoutMs);
+    // The app counts an empty answer as a failed try.
+    return hasData(answer) ? 'none' : 'server';
   } catch (error) {
-    if (error === 'Authentication failed')
+    // myenergi answers an unknown serial number without a new Digest challenge,
+    // which the API client calls an unsupported method.
+    if (/^(Authentication failed|Unsupported authentication method)/.test(`${error}`))
       return 'credentials';
     // Errors from the connection and the time limit are Error objects, and the
     // answers that the API client refuses are texts.
     return error instanceof Error ? 'network' : 'server';
+  }
+}
+
+function hasData(answer: unknown): boolean {
+  try {
+    const data = JSON.parse(`${answer}`);
+    return !!data && !(Array.isArray(data) && data.length === 0);
+  } catch {
+    return false;
   }
 }

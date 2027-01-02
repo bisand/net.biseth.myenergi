@@ -490,8 +490,8 @@ describe('hub status for the settings page', () => {
     it('tells why a hub does not answer, without its API key', async () => {
         answer = async () => [];
         const app = await startApp();
-        const problem = async (error: unknown) => {
-            Digest.prototype.get = async () => { if (error) throw error; return '[]'; };
+        const problem = async (error: unknown, text = '[{"zappi":[]}]') => {
+            Digest.prototype.get = async () => { if (error) throw error; return text; };
             const [status] = await app.getHubStatus();
             assert.equal(status.failedPolls, 1);
             assert.doesNotMatch(JSON.stringify(status), new RegExp(HUB.password));
@@ -501,5 +501,8 @@ describe('hub status for the settings page', () => {
         assert.equal(await problem(new Error('getaddrinfo ENOTFOUND')), 'network');
         assert.equal(await problem('status code failed!!'), 'server');
         assert.equal(await problem(null), 'none');
+        assert.equal(await problem('Unsupported authentication method. Supported authentication schemes: Digest'), 'credentials');
+        assert.equal(await problem(null, '[]'), 'server');
+        assert.equal(await problem(null, ''), 'server');
     });
 });
