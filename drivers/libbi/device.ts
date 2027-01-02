@@ -58,6 +58,21 @@ export class LibbiDevice extends MyEnergiDevice {
   private _lastChargeSetupRefresh = 0;
   private _modeCommandedAt = 0;
   private _syncingAccountCapabilities = false;
+  // Null until the hub has answered.
+  private _lastStatusText: string | null = null;
+
+  public get mode(): LibbiModeText {
+    return this._mode;
+  }
+
+  /**
+   * Give an error until the hub has answered. The values are only defaults then,
+   * and a flow condition would answer from them.
+   */
+  public requireStatus(): void {
+    if (this._lastStatusText === null)
+      throw new Error(this.homey.__('errors.noStatusYet'));
+  }
 
   /**
    * onInit is called when the device is initialized.
@@ -209,7 +224,11 @@ export class LibbiDevice extends MyEnergiDevice {
     this.updateCapability('measure_battery', this._stateOfCharge).catch(this.logError);
     this.updateCapability('battery_charging_state', this.getBatteryChargingState()).catch(this.logError);
     this.updateCapability('libbi_mode_selector', `${this._mode}`).catch(this.logError);
-    this.updateCapability('libbi_status', this.getStateText()).catch(this.logError);
+    const statusText = this.getStateText();
+    this.updateCapability('libbi_status', statusText).catch(this.logError);
+    if (this._lastStatusText !== null && statusText !== this._lastStatusText)
+      this.triggerStatusFlow(statusText);
+    this._lastStatusText = statusText;
     this.updateCapability('measure_power', this._batteryPower).catch(this.logError);
     this.updateCapability('measure_power_generated', this._generatedPower).catch(this.logError);
     this.updateCapability('measure_voltage', this._voltage).catch(this.logError);
@@ -240,6 +259,12 @@ export class LibbiDevice extends MyEnergiDevice {
 
     this._lastPowerMeasurement = this._generatedPower;
     this._lastEnergyCalculation = new Date();
+  }
+
+  private triggerStatusFlow(statusText: string): void {
+    this.driver.ready().then(() => {
+      (this.driver as LibbiDriver).triggerStatusFlow(this, statusText);
+    }).catch(this.logError);
   }
 
   private getBatteryChargingState(): string {
