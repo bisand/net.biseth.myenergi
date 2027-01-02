@@ -212,3 +212,49 @@ describe('Eddi flow cards', () => {
         assert.equal(device.getCapabilityValue('meter_power'), 0);
     });
 });
+
+describe('Eddi heating flow cards', () => {
+    const count = (id: string) => fake.flow.getDeviceTriggerCard(id).triggered.length;
+    const counts = () => ['eddi_heating_started', 'eddi_heating_stopped', 'eddi_max_temperature_reached'].map(count);
+
+    async function report(sta: number) {
+        await fake.publish('eddi', status({ sta }));
+        await flush();
+    }
+
+    it('starts the triggers when heating starts, stops and reaches maximum temperature', async () => {
+        await start({ status: status({ sta: 3 }) });
+        await report(3);
+        await report(4);
+        assert.deepEqual(counts(), [0, 0, 0]);
+        await report(5);
+        assert.deepEqual(counts(), [0, 1, 1]);
+        await report(5);
+        await report(3);
+        assert.deepEqual(counts(), [1, 1, 1]);
+    });
+
+    it('waits for the hub to report a stop made in Homey', async () => {
+        const { device } = await start({ status: status({ sta: 3 }) });
+        fake.hub.answers.setEddiMode = () => ({ status: 0 });
+        await device.onCapabilityOnoff(false, {});
+        await report(3);
+        assert.deepEqual(counts(), [0, 0, 0]);
+        clock.advance(31);
+        await report(6);
+        assert.deepEqual(counts(), [0, 1, 0]);
+    });
+
+    it('tells in a condition if the Eddi is heating', async () => {
+        const { device } = await start({ status: status({ sta: 4 }) });
+        const condition = fake.flow.getConditionCard('eddi_is_heating');
+        assert.equal(await condition.run({ device }), true);
+        await report(1);
+        assert.equal(await condition.run({ device }), false);
+    });
+
+    it('gives an error from the condition until the hub has answered', async () => {
+        const { device } = await start({ status: null });
+        await assert.rejects(fake.flow.getConditionCard('eddi_is_heating').run({ device }));
+    });
+});

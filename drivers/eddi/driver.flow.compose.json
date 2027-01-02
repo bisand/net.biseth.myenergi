@@ -137,7 +137,77 @@
             }
         }
     ],
+    "conditions": [
+        {
+            "id": "eddi_is_heating",
+            "title": {
+                "en": "The Eddi !{{is|isn't}} heating",
+                "no": "Eddi !{{varmer|varmer ikke}}",
+                "nl": "De Eddi !{{verwarmt|verwarmt niet}}",
+                "sv": "Eddi !{{värmer|värmer inte}}",
+                "de": "Der Eddi !{{heizt|heizt nicht}}"
+            },
+            "hint": {
+                "en": "Checks if the Eddi is diverting or boosting",
+                "no": "Sjekker om Eddi bruker overskudd eller kjører boost",
+                "nl": "Controleert of de Eddi overschot gebruikt of boost",
+                "sv": "Kontrollerar om Eddi använder överskott eller kör boost",
+                "de": "Prüft, ob der Eddi Überschuss nutzt oder boostet"
+            }
+        }
+    ],
     "triggers": [
+        {
+            "id": "eddi_heating_started",
+            "title": {
+                "en": "Heater started",
+                "no": "Varmeren startet",
+                "nl": "Verwarming gestart",
+                "sv": "Värmaren startade",
+                "de": "Heizung gestartet"
+            },
+            "hint": {
+                "en": "When the Eddi starts heating, by diverting or boosting",
+                "no": "Når Eddi begynner å varme, med overskudd eller boost",
+                "nl": "Wanneer de Eddi begint te verwarmen, met overschot of boost",
+                "sv": "När Eddi börjar värma, med överskott eller boost",
+                "de": "Wenn der Eddi zu heizen beginnt, mit Überschuss oder Boost"
+            }
+        },
+        {
+            "id": "eddi_heating_stopped",
+            "title": {
+                "en": "Heater stopped",
+                "no": "Varmeren stoppet",
+                "nl": "Verwarming gestopt",
+                "sv": "Värmaren stannade",
+                "de": "Heizung gestoppt"
+            },
+            "hint": {
+                "en": "When the Eddi stops heating, for any reason",
+                "no": "Når Eddi slutter å varme, uansett grunn",
+                "nl": "Wanneer de Eddi stopt met verwarmen, om welke reden dan ook",
+                "sv": "När Eddi slutar värma, oavsett orsak",
+                "de": "Wenn der Eddi aus beliebigem Grund aufhört zu heizen"
+            }
+        },
+        {
+            "id": "eddi_max_temperature_reached",
+            "title": {
+                "en": "Maximum temperature reached",
+                "no": "Maksimal temperatur nådd",
+                "nl": "Maximale temperatuur bereikt",
+                "sv": "Maxtemperaturen har nåtts",
+                "de": "Maximaltemperatur erreicht"
+            },
+            "hint": {
+                "en": "When the Eddi reports that the maximum temperature is reached",
+                "no": "Når Eddi melder at maksimal temperatur er nådd",
+                "nl": "Wanneer de Eddi meldt dat de maximale temperatuur is bereikt",
+                "sv": "När Eddi rapporterar att maxtemperaturen är nådd",
+                "de": "Wenn der Eddi meldet, dass die Maximaltemperatur erreicht ist"
+            }
+        },
         {
             "id": "eddi_temperature_changed",
             "title": {
