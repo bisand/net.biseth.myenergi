@@ -278,6 +278,8 @@ export class ZappiDevice extends MyEnergiDevice {
   /** Reset the total meter. Energy from before is not filled in afterwards. */
   public async resetEnergyMeter(): Promise<void> {
     await this.setStoreValue('energyGaps', []);
+    // An outage that is going on is only filled in from now.
+    await this.setStoreValue('energyCountedUntil', this.fillsEnergyGaps() ? Date.now() : null);
     await this.setCapabilityValue('meter_power', 0);
   }
 
@@ -289,8 +291,16 @@ export class ZappiDevice extends MyEnergiDevice {
   private noteEnergyGap(): void {
     const now = Date.now();
     const countedUntil: number | null = this.getStoreValue('energyCountedUntil');
+    if (!this.fillsEnergyGaps()) {
+      // Forgotten, so that nothing old is used when it is turned on again.
+      if (countedUntil)
+        this.setStoreValue('energyCountedUntil', null).catch(this.logError);
+      if (this.energyGaps.length)
+        this.setStoreValue('energyGaps', []).catch(this.logError);
+      return;
+    }
     this.setStoreValue('energyCountedUntil', now).catch(this.logError);
-    if (!countedUntil || now - countedUntil <= this.maxEnergyGapSeconds * 1000 || !this.fillsEnergyGaps())
+    if (!countedUntil || now - countedUntil <= this.maxEnergyGapSeconds * 1000)
       return;
     const gap = toWholeHours(countedUntil, now);
     if (gap)

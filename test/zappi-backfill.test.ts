@@ -62,6 +62,7 @@ describe('Zappi energy after an outage', () => {
         await report();
         assert.equal(device.getCapabilityValue('meter_power') || 0, 0);
         assert.equal(device.store.energyGaps, undefined);
+        assert.equal(device.store.energyCountedUntil, undefined);
     });
 
     it('tries again when myenergi gives no history', async () => {
@@ -74,6 +75,32 @@ describe('Zappi energy after an outage', () => {
         clock.advance(16 * 60);
         await report();
         assert.equal(device.getCapabilityValue('meter_power'), 4);
+    });
+
+    it('only fills in from a reset made during the outage', async () => {
+        const { device } = await start();
+        // 12:30 to 17:30, with a reset at 15:00.
+        clock.advance(2.5 * HOUR);
+        await fake.flow.getActionCard('reset_energy_meter_zappi').run({ device });
+        clock.advance(2.5 * HOUR);
+        await report();
+        assert.equal(device.getCapabilityValue('meter_power'), 2);
+    });
+
+    it('forgets the time and the gaps when the setting is turned off', async () => {
+        fake.hub.answers.getDayHourHistory = () => [];
+        const { device } = await start();
+        clock.advance(5 * HOUR);
+        await report();
+        device.settings.backfillEnergy = false;
+        await report();
+        assert.equal(device.store.energyCountedUntil, null);
+        assert.deepEqual(device.store.energyGaps, []);
+        clock.advance(5 * HOUR);
+        device.settings.backfillEnergy = true;
+        fake.hub.answers.getDayHourHistory = history;
+        await report();
+        assert.equal(device.getCapabilityValue('meter_power') || 0, 0);
     });
 
     it('fills in nothing after a reset of the meter', async () => {
