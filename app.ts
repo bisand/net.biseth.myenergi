@@ -12,6 +12,7 @@ import { MyEnergiFake } from './services/MyEnergiFake';
 import { anonymizeSettings, anonymizeStatus, anonymizeValues, findSerialNumbers } from './services/diagnostics';
 import { ErrorLog } from './services/errorLog';
 import { SchedulerService } from './services/SchedulerService';
+import { findHubProblem } from './services/hubProblem';
 import { HUB_TIMEOUT_MS, resolveHubAccount, withTimeout, isChargingOrHeating } from './tools';
 
 // Failed polls in a row before the devices of a hub are marked unavailable.
@@ -458,6 +459,26 @@ export class MyEnergiApp extends Homey.App {
           .map((capability: string) => [capability, device.getCapabilityValue(capability)])), serials),
       })),
     };
+  }
+
+  /**
+   * For the settings page: when each hub last answered, and for a hub that
+   * fails, why. The page gets no API keys back.
+   */
+  public async getHubStatus() {
+    const hubs: MyEnergiHub[] = this.homey.settings.get('myenergiHubs') || [];
+    return Promise.all(hubs.map(async hub => {
+      const clientId = `${hub.hubname}_${hub.username}`;
+      const lastAnswer = this._lastAnswers[clientId];
+      const failedPolls = this._failedPolls[clientId] || 0;
+      return {
+        hubname: hub.hubname,
+        username: hub.username,
+        lastAnswer: lastAnswer ? new Date(lastAnswer).toISOString() : null,
+        failedPolls,
+        problem: failedPolls ? await findHubProblem(this._apiBaseUrl, hub.username, hub.password, DIAGNOSTICS_TIMEOUT_MS) : null,
+      };
+    }));
   }
 
   /**
